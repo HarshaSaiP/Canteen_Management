@@ -1155,6 +1155,26 @@ a:focus-visible,
   margin-top: 10px;
 }
 
+.item-total-amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 13px 16px;
+  border: 1px solid #dfe7d7;
+  border-radius: 7px;
+  background: #edf2e8;
+  color: #456a48;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.item-total-amount strong {
+  color: #315c43;
+  font-size: 18px;
+}
+
 .report-download-button {
   width: fit-content;
   min-width: 170px;

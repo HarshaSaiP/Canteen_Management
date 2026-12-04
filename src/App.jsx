@@ -42,7 +42,7 @@ function formatCurrency(amount) {
   }).format(amount)
 }
 
-async function downloadPdfReport({ title, fileName, headers, rows }) {
+async function downloadPdfReport({ title, fileName, headers, rows, totalLabel }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
@@ -63,6 +63,17 @@ async function downloadPdfReport({ title, fileName, headers, rows }) {
     styles: { fontSize: 10, cellPadding: 3 },
     margin: { left: 14, right: 14 },
   })
+  if (totalLabel) {
+    let totalY = document.lastAutoTable.finalY + 10
+    if (totalY > document.internal.pageSize.getHeight() - 14) {
+      document.addPage()
+      totalY = 20
+    }
+    document.setFont('helvetica', 'bold')
+    document.setFontSize(11)
+    document.setTextColor(41, 58, 47)
+    document.text(totalLabel, 196, totalY, { align: 'right' })
+  }
   document.save(fileName)
 }
 
@@ -258,6 +269,7 @@ function OwnerDashboard({ username, onSignOut }) {
 
     return matchesSearch && matchesSelectedItem && matchesDate
   })
+  const filteredItemsTotal = filteredItems.reduce((total, item) => total + item.rate, 0)
   const groupedItems = [...filteredItems.reduce((groups, item) => {
     const key = item.name.toLocaleLowerCase()
     const existingGroup = groups.get(key)
@@ -305,6 +317,7 @@ function OwnerDashboard({ username, onSignOut }) {
           `${item.weightKg} kg`,
           `INR ${pdfCurrencyFormatter.format(item.rate)}`,
         ]),
+        totalLabel: `Total amount: INR ${pdfCurrencyFormatter.format(filteredItemsTotal)}`,
       })
     } catch (downloadError) {
       const message = downloadError instanceof Error ? downloadError.message : 'An unexpected error occurred.'
@@ -830,6 +843,10 @@ function OwnerDashboard({ username, onSignOut }) {
                     <li className="empty-state">No items match your search and filters.</li>
                   )}
                 </ul>
+                <p className="item-total-amount">
+                  <span>Total amount</span>
+                  <strong>{formatCurrency(filteredItemsTotal)}</strong>
+                </p>
                 <button
                   className="submit-button report-download-button"
                   disabled={filteredItems.length === 0 || isDateRangeInvalid || isDownloadingItemsPdf}
