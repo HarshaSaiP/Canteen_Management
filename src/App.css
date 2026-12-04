@@ -1120,6 +1120,31 @@ a:focus-visible,
   min-width: 0;
 }
 
+.item-date-reset {
+  align-self: flex-end;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #28523a;
+  border-radius: 7px;
+  background: #28523a;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.item-date-reset:hover {
+  border-color: #366948;
+  background: #366948;
+}
+
+.item-date-reset:focus-visible {
+  outline: 3px solid rgb(83 121 72 / 35%);
+  outline-offset: 3px;
+}
+
 .item-result-count {
   margin: 14px 0 0;
   color: #858a80;
@@ -1545,6 +1570,21 @@ a:focus-visible,
 @media (max-width: 520px) {
   .item-filters {
     grid-template-columns: 1fr;
+  }
+
+  .item-date-filter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .item-date-input {
+    flex: initial;
+  }
+
+  .item-date-reset {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 42px;
   }
 
   .item-confirmation-actions {

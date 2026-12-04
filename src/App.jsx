@@ -751,6 +751,17 @@ function OwnerDashboard({ username, onSignOut }) {
                           value={dateFilterEnd}
                         />
                       </label>
+                      <button
+                        aria-label="Reset date filters"
+                        className="item-date-reset"
+                        onClick={() => {
+                          setDateFilterStart('')
+                          setDateFilterEnd('')
+                        }}
+                        type="button"
+                      >
+                        Reset
+                      </button>
                     </div>
                   </div>
                 </div>
