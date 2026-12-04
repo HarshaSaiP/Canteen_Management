@@ -1,12 +1,21 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+
+import {
+  randomBytes,
+  scrypt,
+  timingSafeEqual,
+  createHash,
+  createHmac,
+} from 'node:crypto'
 import { promisify } from 'node:util'
 import { createOwnerDatabase } from './database.js'
 
 const scryptAsync = promisify(scrypt)
+
 const sessionLifetime = 8 * 60 * 60 * 1000
 const failedLoginWindow = 15 * 60 * 1000
 const maxFailedLogins = 5
 const maxBodySize = 4096
+const cookieName = 'owner_session'
 
 function sendJson(response, status, value, headers = {}) {
   response.writeHead(status, {
@@ -15,13 +24,19 @@ function sendJson(response, status, value, headers = {}) {
     'X-Content-Type-Options': 'nosniff',
     ...headers,
   })
+
   response.end(JSON.stringify(value))
 }
 
 function getCookie(request, name) {
   const cookies = request.headers.cookie?.split(';') ?? []
-  const pair = cookies.map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(`${name}=`))
+
+  const pair = cookies
+    .map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith(`${name}=`))
+
   if (!pair) return ''
+
   try {
     return decodeURIComponent(pair.slice(name.length + 1))
   } catch {
@@ -32,247 +47,521 @@ function getCookie(request, name) {
 function readJson(request) {
   return new Promise((resolve, reject) => {
     let body = ''
+    let settled = false
 
     if (!request.headers['content-type']?.startsWith('application/json')) {
-      reject(Object.assign(new Error('Content-Type must be application/json.'), { status: 415 }))
+      reject(Object.assign(
+        new Error('Content-Type must be application/json.'),
+        { status: 415 }
+      ))
       return
     }
 
     request.setEncoding('utf8')
+
     request.on('data', (chunk) => {
+      if (settled) return
+
       body += chunk
+
       if (Buffer.byteLength(body) > maxBodySize) {
-        reject(Object.assign(new Error('Request body is too large.'), { status: 413 }))
-        request.destroy()
+        settled = true
+        reject(Object.assign(
+          new Error('Request body is too large.'),
+          { status: 413 }
+        ))
+        request.resume()
       }
     })
+
     request.on('end', () => {
+      if (settled) return
+
+      settled = true
+
       try {
         resolve(JSON.parse(body))
       } catch {
-        reject(Object.assign(new Error('Request body must be valid JSON.'), { status: 400 }))
+        reject(Object.assign(
+          new Error('Request body must be valid JSON.'),
+          { status: 400 }
+        ))
       }
     })
-    request.on('error', reject)
+
+    request.on('error', (error) => {
+      if (!settled) {
+        settled = true
+        reject(error)
+      }
+    })
   })
 }
 
-function isValidSession(sessionId, sessions) {
-  const session = sessions.get(sessionId)
-  if (!session) return false
-  if (session.expiresAt <= Date.now()) {
-    sessions.delete(sessionId)
-    return false
-  }
-  return true
+function hashToken(token) {
+  return createHash('sha256').update(token).digest('hex')
 }
 
-function createCookie(sessionId, secure) {
-  return `owner_session=${encodeURIComponent(sessionId)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${sessionLifetime / 1000}${secure ? '; Secure' : ''}`
+function signToken(token, secret) {
+  return createHmac('sha256', secret)
+    .update(token)
+    .digest('base64url')
+}
+
+function createCookie(token, secret, secure) {
+  const signature = signToken(token, secret)
+  const value = `${token}.${signature}`
+
+  return `${cookieName}=${encodeURIComponent(value)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${sessionLifetime / 1000}${secure ? '; Secure' : ''}`
+}
+
+function verifyCookie(request, secret) {
+  const value = getCookie(request, cookieName)
+
+  if (!value) return null
+
+  const separator = value.lastIndexOf('.')
+
+  if (separator <= 0) return null
+
+  const token = value.slice(0, separator)
+  const signature = value.slice(separator + 1)
+
+  const expected = signToken(token, secret)
+
+  const suppliedBuffer = Buffer.from(signature)
+  const expectedBuffer = Buffer.from(expected)
+
+  if (
+    suppliedBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(suppliedBuffer, expectedBuffer)
+  ) {
+    return null
+  }
+
+  return token
+}
+
+function clearCookie(secure) {
+  return `${cookieName}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure ? '; Secure' : ''}`
 }
 
 function isValidDateOnly(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false
+  }
+
   const [year, month, day] = value.split('-').map(Number)
   const date = new Date(Date.UTC(year, month - 1, day))
-  return date.toISOString().slice(0, 10) === value
+
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
 }
 
 export function createAuthHandler({
   env = process.env,
   database = createOwnerDatabase(env),
-} = {}) {
-  const sessions = new Map()
+  } = {}) {
   const loginAttempts = new Map()
+
+  const secret = env.OWNER_SESSION_SECRET
   const secureCookies = env.NODE_ENV === 'production'
 
   return async function authHandler(request, response, next) {
-    const url = new URL(request.url, 'http://localhost')
-    if (!url.pathname.startsWith('/api/')) {
-      next()
-      return
-    }
+    try {
+      const url = new URL(request.url, 'http://localhost')
 
-    if (['POST', 'DELETE'].includes(request.method) && request.headers.origin) {
-      try {
-        if (new URL(request.headers.origin).host !== request.headers.host) {
-          sendJson(response, 403, { error: 'Cross-origin requests are not allowed.' })
+      if (!url.pathname.startsWith('/api/')) {
+        next()
+        return
+      }
+
+      if (!secret || secret.length < 32) {
+        sendJson(response, 503, {
+          error: 'Session security is not configured.',
+        })
+        return
+      }
+
+      if (['POST', 'DELETE'].includes(request.method) && request.headers.origin) {
+        try {
+          if (new URL(request.headers.origin).host !== request.headers.host) {
+            sendJson(response, 403, {
+              error: 'Cross-origin requests are not allowed.',
+            })
+            return
+          }
+        } catch {
+          sendJson(response, 403, {
+            error: 'Invalid request origin.',
+          })
           return
         }
-      } catch {
-        sendJson(response, 403, { error: 'Invalid request origin.' })
-        return
-      }
-    }
-
-    if (url.pathname === '/api/auth/session' && request.method === 'GET') {
-      const sessionId = getCookie(request, 'owner_session')
-      const authenticated = isValidSession(sessionId, sessions)
-      sendJson(response, 200, {
-        authenticated,
-        username: authenticated ? env.OWNER_USERNAME : null,
-      })
-      return
-    }
-
-    if (url.pathname === '/api/auth/login' && request.method === 'POST') {
-      const username = env.OWNER_USERNAME
-      const passwordHash = env.OWNER_PASSWORD_HASH
-      const passwordSalt = env.OWNER_PASSWORD_SALT
-      if (!username || !passwordHash || !passwordSalt) {
-        sendJson(response, 503, { error: 'Owner sign-in has not been configured. Run npm run setup:owner.' })
-        return
       }
 
-      const address = request.socket.remoteAddress ?? 'unknown'
-      const attempts = loginAttempts.get(address)
-      if (attempts && attempts.resetAt > Date.now() && attempts.count >= maxFailedLogins) {
-        sendJson(response, 429, { error: 'Too many sign-in attempts. Try again in 15 minutes.' })
-        return
-      }
+      // Check login session
+      if (
+        url.pathname === '/api/auth/session' &&
+        request.method === 'GET'
+      ) {
+        const token = verifyCookie(request, secret)
 
-      let payload
-      try {
-        payload = await readJson(request)
-      } catch (error) {
-        sendJson(response, error.status ?? 400, { error: error.message })
+        if (!token) {
+          sendJson(response, 200, { authenticated: false })
+          return
+        }
+
+        const session = await database.getSession(hashToken(token))
+
+        const authenticated = Boolean(
+          session &&
+          session.username === env.OWNER_USERNAME &&
+          new Date(session.expires_at).getTime() > Date.now()
+        )
+
+        sendJson(response, 200, {
+          authenticated,
+          username: authenticated ? session.username : null,
+        })
+
         return
       }
 
-      if (!payload || typeof payload !== 'object'
-        || typeof payload.username !== 'string'
-        || typeof payload.password !== 'string') {
-        sendJson(response, 400, { error: 'Enter your username and password.' })
+      // Owner login
+      if (
+        url.pathname === '/api/auth/login' &&
+        request.method === 'POST'
+      ) {
+        const username = env.OWNER_USERNAME
+        const passwordHash = env.OWNER_PASSWORD_HASH
+        const passwordSalt = env.OWNER_PASSWORD_SALT
+
+        if (!username || !passwordHash || !passwordSalt) {
+          sendJson(response, 503, {
+            error: 'Owner sign-in has not been configured.',
+          })
+          return
+        }
+
+        const address = request.socket?.remoteAddress ?? 'unknown'
+        const attempts = loginAttempts.get(address)
+
+        if (
+          attempts &&
+          attempts.resetAt > Date.now() &&
+          attempts.count >= maxFailedLogins
+        ) {
+          sendJson(response, 429, {
+            error: 'Too many sign-in attempts. Try again in 15 minutes.',
+          })
+          return
+        }
+
+        let payload
+
+        try {
+          payload = await readJson(request)
+        } catch (error) {
+          sendJson(response, error.status ?? 400, {
+            error: error.message,
+          })
+          return
+        }
+
+        if (
+          !payload ||
+          typeof payload !== 'object' ||
+          typeof payload.username !== 'string' ||
+          typeof payload.password !== 'string'
+        ) {
+          sendJson(response, 400, {
+            error: 'Enter your username and password.',
+          })
+          return
+        }
+
+        const expectedHash = Buffer.from(passwordHash, 'hex')
+        const salt = Buffer.from(passwordSalt, 'hex')
+
+        if (expectedHash.length !== 64 || salt.length < 16) {
+          sendJson(response, 503, {
+            error: 'Owner sign-in configuration is invalid.',
+          })
+          return
+        }
+
+        const suppliedHash = await scryptAsync(
+          payload.password,
+          salt,
+          expectedHash.length
+        )
+
+        const validPassword = timingSafeEqual(
+          expectedHash,
+          suppliedHash
+        )
+
+        const validUsername =
+          payload.username.trim().toLowerCase() ===
+          username.trim().toLowerCase()
+
+        if (!validPassword || !validUsername) {
+          const nextAttempts =
+            attempts && attempts.resetAt > Date.now()
+              ? {
+                  count: attempts.count + 1,
+                  resetAt: attempts.resetAt,
+                }
+              : {
+                  count: 1,
+                  resetAt: Date.now() + failedLoginWindow,
+                }
+
+          loginAttempts.set(address, nextAttempts)
+
+          sendJson(response, 401, {
+            error: 'The username or password is incorrect.',
+          })
+
+          return
+        }
+
+        loginAttempts.delete(address)
+
+        const token = randomBytes(32).toString('base64url')
+
+        const expiresAt = new Date(
+          Date.now() + sessionLifetime
+        ).toISOString()
+
+        await database.createSession({
+          tokenHash: hashToken(token),
+          username,
+          expiresAt,
+        })
+
+        sendJson(
+          response,
+          200,
+          {
+            authenticated: true,
+            username,
+          },
+          {
+            'Set-Cookie': createCookie(token, secret, secureCookies),
+          }
+        )
+
         return
       }
 
-      const expectedHash = Buffer.from(passwordHash, 'hex')
-      const salt = Buffer.from(passwordSalt, 'hex')
-      if (expectedHash.length !== 64 || salt.length < 16) {
-        sendJson(response, 503, { error: 'Owner sign-in configuration is invalid.' })
+      // Owner logout
+      if (
+        url.pathname === '/api/auth/logout' &&
+        request.method === 'POST'
+      ) {
+        const token = verifyCookie(request, secret)
+
+        if (token) {
+          await database.deleteSession(hashToken(token))
+        }
+
+        sendJson(
+          response,
+          200,
+          { authenticated: false },
+          { 'Set-Cookie': clearCookie(secureCookies) }
+        )
+
         return
       }
 
-      let suppliedHash
-      try {
-        suppliedHash = await scryptAsync(payload.password, salt, expectedHash.length)
-      } catch (error) {
-        console.error('Password verification failed:', error)
-        sendJson(response, 500, { error: 'Sign-in could not be completed.' })
-        return
-      }
-      const validPassword = timingSafeEqual(expectedHash, suppliedHash)
-      const validUsername = payload.username.trim().toLowerCase() === username.trim().toLowerCase()
+      // Protected owner APIs
+      if (
+        url.pathname.startsWith('/api/owner-data') ||
+        url.pathname.startsWith('/api/items') ||
+        url.pathname.startsWith('/api/employees')
+      ) {
+        const token = verifyCookie(request, secret)
 
-      if (!validPassword || !validUsername) {
-        const nextAttempts = attempts && attempts.resetAt > Date.now()
-          ? { count: attempts.count + 1, resetAt: attempts.resetAt }
-          : { count: 1, resetAt: Date.now() + failedLoginWindow }
-        loginAttempts.set(address, nextAttempts)
-        sendJson(response, 401, { error: 'The username or password is incorrect.' })
-        return
-      }
+        if (!token) {
+          sendJson(response, 401, {
+            error: 'Sign in to access owner tools.',
+          })
+          return
+        }
 
-      loginAttempts.delete(address)
-      const sessionId = randomBytes(32).toString('base64url')
-      sessions.set(sessionId, { expiresAt: Date.now() + sessionLifetime })
-      sendJson(response, 200, { authenticated: true, username }, { 'Set-Cookie': createCookie(sessionId, secureCookies) })
-      return
-    }
+        const session = await database.getSession(hashToken(token))
 
-    if (url.pathname === '/api/auth/logout' && request.method === 'POST') {
-      const sessionId = getCookie(request, 'owner_session')
-      sessions.delete(sessionId)
-      sendJson(response, 200, { authenticated: false }, {
-        'Set-Cookie': `owner_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureCookies ? '; Secure' : ''}`,
-      })
-      return
-    }
+        if (
+          !session ||
+          session.username !== env.OWNER_USERNAME ||
+          new Date(session.expires_at).getTime() <= Date.now()
+        ) {
+          sendJson(response, 401, {
+            error: 'Your session has expired. Please sign in again.',
+          })
+          return
+        }
 
-    if (url.pathname.startsWith('/api/owner-data') || url.pathname.startsWith('/api/items') || url.pathname.startsWith('/api/employees')) {
-      const sessionId = getCookie(request, 'owner_session')
-      if (!isValidSession(sessionId, sessions)) {
-        sendJson(response, 401, { error: 'Sign in to access owner tools.' })
-        return
-      }
-
-      try {
-        if (url.pathname === '/api/owner-data' && request.method === 'GET') {
+        // Get owner data
+        if (
+          url.pathname === '/api/owner-data' &&
+          request.method === 'GET'
+        ) {
           sendJson(response, 200, await database.getOwnerData())
           return
         }
 
-        if (url.pathname === '/api/items' && request.method === 'POST') {
+        // Add item
+        if (
+          url.pathname === '/api/items' &&
+          request.method === 'POST'
+        ) {
           const payload = await readJson(request)
-          const name = typeof payload?.name === 'string' ? payload.name.trim() : ''
+
+          const name = typeof payload?.name === 'string'
+            ? payload.name.trim()
+            : ''
+
           const weightKg = Number(payload?.weightKg)
           const rate = Number(payload?.rate)
           const dateAdded = payload?.dateAdded
-          if (!payload || !name || name.length > 100
-            || !Number.isFinite(weightKg) || weightKg <= 0
-            || !Number.isFinite(rate) || rate <= 0
-            || !isValidDateOnly(dateAdded)) {
-            sendJson(response, 400, { error: 'Enter an item name, weight, total rate, and valid date added.' })
+
+          if (
+            !payload ||
+            !name ||
+            name.length > 100 ||
+            !Number.isFinite(weightKg) ||
+            weightKg <= 0 ||
+            !Number.isFinite(rate) ||
+            rate <= 0 ||
+            !isValidDateOnly(dateAdded)
+          ) {
+            sendJson(response, 400, {
+              error: 'Enter an item name, weight, total rate, and valid date added.',
+            })
             return
           }
 
-          const item = await database.addItem({ name, weightKg, rate, dateAdded })
+          const item = await database.addItem({
+            name,
+            weightKg,
+            rate,
+            dateAdded,
+          })
+
           sendJson(response, 201, item)
           return
         }
 
-        if (url.pathname === '/api/employees' && request.method === 'POST') {
+        // Add employee
+        if (
+          url.pathname === '/api/employees' &&
+          request.method === 'POST'
+        ) {
           const payload = await readJson(request)
-          const name = typeof payload?.name === 'string' ? payload.name.trim() : ''
-          const role = typeof payload?.role === 'string' ? payload.role.trim() : ''
-          if (!payload || !name || name.length > 100 || !role || role.length > 60) {
-            sendJson(response, 400, { error: 'Enter a valid employee name and role.' })
+
+          const name = typeof payload?.name === 'string'
+            ? payload.name.trim()
+            : ''
+
+          const role = typeof payload?.role === 'string'
+            ? payload.role.trim()
+            : ''
+
+          if (
+            !payload ||
+            !name ||
+            name.length > 100 ||
+            !role ||
+            role.length > 60
+          ) {
+            sendJson(response, 400, {
+              error: 'Enter a valid employee name and role.',
+            })
             return
           }
 
           const employee = await database.addEmployee({ name, role })
+
           sendJson(response, 201, employee)
           return
         }
 
-        const paymentRoute = url.pathname.match(/^\/api\/employees\/([0-9a-f-]+)\/payments$/i)
+        // Employee payment
+        const paymentRoute = url.pathname.match(
+          /^\/api\/employees\/([0-9a-f-]+)\/payments$/i
+        )
+
         if (paymentRoute && request.method === 'POST') {
           const payload = await readJson(request)
+
           const amount = Number(payload?.amount)
           const paidOn = payload?.paidOn
-          if (!Number.isFinite(amount) || amount <= 0 || !isValidDateOnly(paidOn)) {
-            sendJson(response, 400, { error: 'Enter a valid payment amount and date.' })
+
+          if (
+            !Number.isFinite(amount) ||
+            amount <= 0 ||
+            !isValidDateOnly(paidOn)
+          ) {
+            sendJson(response, 400, {
+              error: 'Enter a valid payment amount and date.',
+            })
             return
           }
 
-          const payment = await database.addEmployeePayment(paymentRoute[1], { amount, paidOn })
+          const payment = await database.addEmployeePayment(
+            paymentRoute[1],
+            { amount, paidOn }
+          )
+
           sendJson(response, 201, payment)
           return
         }
 
-        const employeeId = url.pathname.match(/^\/api\/employees\/([0-9a-f-]+)$/i)?.[1]
+        // Delete employee
+        const employeeId = url.pathname.match(
+          /^\/api\/employees\/([0-9a-f-]+)$/i
+        )?.[1]
+
         if (employeeId && request.method === 'DELETE') {
           const removed = await database.removeEmployee(employeeId)
+
           if (!removed) {
-            sendJson(response, 404, { error: 'Employee was not found.' })
+            sendJson(response, 404, {
+              error: 'Employee was not found.',
+            })
             return
           }
+
           sendJson(response, 200, { deleted: true })
           return
         }
 
-        sendJson(response, 404, { error: 'Owner endpoint was not found.' })
-      } catch (error) {
-        if (error.status) {
-          sendJson(response, error.status, { error: error.message })
-        } else {
-          console.error('Owner data request failed:', error)
-          sendJson(response, 500, { error: 'Owner data could not be saved or loaded.' })
-        }
-      }
-      return
-    }
+        sendJson(response, 404, {
+          error: 'Owner endpoint was not found.',
+        })
 
-    sendJson(response, 404, { error: 'API endpoint was not found.' })
+        return
+      }
+
+      sendJson(response, 404, {
+        error: 'API endpoint was not found.',
+      })
+
+    } catch (error) {
+      console.error('Authentication/API error:', error)
+
+      if (!response.headersSent) {
+        sendJson(response, error.status ?? 500, {
+          error: error.status
+            ? error.message
+            : 'The request could not be completed.',
+        })
+      } else {
+        response.end()
+      }
+    }
   }
 }
