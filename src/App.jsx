@@ -811,6 +811,9 @@ function OwnerDashboard({ username, onSignOut }) {
                               <span className="addition-detail addition-price">
                                 <small>Price</small>
                                 <strong>{formatCurrency(addition.rate)}</strong>
+                                <small className="addition-price-per-kg">
+                                  {formatCurrency(addition.rate / addition.weightKg)} / kg
+                                </small>
                               </span>
                               <span className="addition-detail addition-quantity">
                                 <small>Quantity</small>
