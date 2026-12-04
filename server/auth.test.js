@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { randomBytes, randomUUID, scryptSync } from 'node:crypto'
+import test from 'node:test'
+import { createAuthHandler } from './auth.js'
+
+test('owner data requires a valid session and persists item changes', async (context) => {
+  const password = 'safe-test-password'
+  const salt = randomBytes(16)
+  const data = { items: [], employees: [], payments: [] }
+  const database = {
+    async getOwnerData() {
+      return structuredClone(data)
+    },
+    async addItem(item) {
+      const savedItem = { id: randomUUID(), ...item, createdAt: new Date().toISOString() }
+      data.items.unshift(savedItem)
+      return savedItem
+    },
+    async addEmployee(employee) {
+      const savedEmployee = { id: randomUUID(), currency: 'INR', ...employee }
+      data.employees.unshift(savedEmployee)
+      return savedEmployee
+    },
+    async addEmployeePayment(employeeId, payment) {
+      const savedPayment = { id: randomUUID(), employeeId, currency: 'INR', ...payment }
+      data.payments.unshift(savedPayment)
+      return savedPayment
+    },
+    async removeEmployee(id) {
+      const found = data.employees.some((employee) => employee.id === id)
+      data.employees = data.employees.filter((employee) => employee.id !== id)
+      data.payments = data.payments.filter((payment) => payment.employeeId !== id)
+      return found
+    },
+  }
+  const server = createServer(createAuthHandler({
+    env: {
+      OWNER_USERNAME: 'Prabhu',
+      OWNER_PASSWORD_SALT: salt.toString('hex'),
+      OWNER_PASSWORD_HASH: scryptSync(password, salt, 64).toString('hex'),
+    },
+    database,
+  }))
+
+  context.after(async () => {
+    await new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  })
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  const baseUrl = `http://127.0.0.1:${address.port}`
+
+  const unauthorized = await fetch(`${baseUrl}/api/owner-data`)
+  assert.equal(unauthorized.status, 401)
+
+  const invalidLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'Prabhu', password: 'wrong-password' }),
+  })
+  assert.equal(invalidLogin.status, 401)
+
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'Prabhu', password }),
+  })
+  assert.equal(login.status, 200)
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+
+  const addItem = await fetch(`${baseUrl}/api/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({
+      name: 'Ragi flour',
+      weightKg: '12.5',
+      rate: '120',
+      dateAdded: '2025-01-15',
+    }),
+  })
+  assert.equal(addItem.status, 201)
+  const createdItem = await addItem.json()
+  assert.equal(createdItem.weightKg, 12.5)
+  assert.equal(createdItem.rate, 120)
+  assert.equal(createdItem.dateAdded, '2025-01-15')
+
+  const invalidDateItem = await fetch(`${baseUrl}/api/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ name: 'Invalid date', weightKg: 1, rate: 10, dateAdded: '2025-02-31' }),
+  })
+  assert.equal(invalidDateItem.status, 400)
+
+  const ownerData = await fetch(`${baseUrl}/api/owner-data`, {
+    headers: { Cookie: cookie },
+  })
+  assert.deepEqual(await ownerData.json(), {
+    items: [createdItem],
+    employees: [],
+    payments: [],
+  })
+
+  const addEmployee = await fetch(`${baseUrl}/api/employees`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ name: 'Asha', role: 'Production' }),
+  })
+  assert.equal(addEmployee.status, 201)
+  const createdEmployee = await addEmployee.json()
+  assert.equal(createdEmployee.name, 'Asha')
+  assert.equal(createdEmployee.role, 'Production')
+
+  const addPayment = await fetch(`${baseUrl}/api/employees/${createdEmployee.id}/payments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ amount: '10000', paidOn: '2025-01-31' }),
+  })
+  assert.equal(addPayment.status, 201)
+
+  const removeEmployee = await fetch(`${baseUrl}/api/employees/${createdEmployee.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookie },
+  })
+  assert.equal(removeEmployee.status, 200)
+  const ownerDataAfterRemoval = await fetch(`${baseUrl}/api/owner-data`, {
+    headers: { Cookie: cookie },
+  })
+  assert.deepEqual(await ownerDataAfterRemoval.json(), { items: [createdItem], employees: [], payments: [] })
+
+  await fetch(`${baseUrl}/api/auth/logout`, {
+    method: 'POST',
+    headers: { Cookie: cookie },
+  })
+  const loggedOut = await fetch(`${baseUrl}/api/owner-data`, { headers: { Cookie: cookie } })
+  assert.equal(loggedOut.status, 401)
+})
