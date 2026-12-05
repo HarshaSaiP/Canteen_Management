@@ -142,7 +142,8 @@ test('owner data requires a valid session and persists item changes', async (con
     },
     body: JSON.stringify({
       name: 'Ragi flour',
-      weightKg: '12.5',
+      quantity: '12.5',
+      quantityUnit: 'kg',
       rate: '120',
       dateAdded: '2025-01-15',
     }),
@@ -152,9 +153,47 @@ test('owner data requires a valid session and persists item changes', async (con
 
   const createdItem = await addItem.json()
 
-  assert.equal(createdItem.weightKg, 12.5)
+  assert.equal(createdItem.quantity, 12.5)
+  assert.equal(createdItem.quantityUnit, 'kg')
   assert.equal(createdItem.rate, 120)
   assert.equal(createdItem.dateAdded, '2025-01-15')
+
+  const addPiecesItem = await fetch(`${baseUrl}/api/items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      name: 'Samosa',
+      quantity: '8',
+      quantityUnit: 'pieces',
+      rate: '80',
+      dateAdded: '2025-01-16',
+    }),
+  })
+
+  assert.equal(addPiecesItem.status, 201)
+  const createdPiecesItem = await addPiecesItem.json()
+  assert.equal(createdPiecesItem.quantity, 8)
+  assert.equal(createdPiecesItem.quantityUnit, 'pieces')
+
+  const invalidQuantityUnitItem = await fetch(`${baseUrl}/api/items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      name: 'Invalid unit',
+      quantity: 1,
+      quantityUnit: 'bags',
+      rate: 10,
+      dateAdded: '2025-01-15',
+    }),
+  })
+
+  assert.equal(invalidQuantityUnitItem.status, 400)
 
   // Invalid dates should be rejected.
   const invalidDateItem = await fetch(`${baseUrl}/api/items`, {
@@ -165,7 +204,8 @@ test('owner data requires a valid session and persists item changes', async (con
     },
     body: JSON.stringify({
       name: 'Invalid date',
-      weightKg: 1,
+      quantity: 1,
+      quantityUnit: 'kg',
       rate: 10,
       dateAdded: '2025-02-31',
     }),
@@ -179,7 +219,7 @@ test('owner data requires a valid session and persists item changes', async (con
   })
 
   assert.deepEqual(await ownerData.json(), {
-    items: [createdItem],
+    items: [createdPiecesItem, createdItem],
     employees: [],
     payments: [],
   })
@@ -241,7 +281,7 @@ test('owner data requires a valid session and persists item changes', async (con
   )
 
   assert.deepEqual(await ownerDataAfterRemoval.json(), {
-    items: [createdItem],
+    items: [createdPiecesItem, createdItem],
     employees: [],
     payments: [],
   })

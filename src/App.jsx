@@ -271,14 +271,21 @@ function OwnerDashboard({ username, onSignOut }) {
   })
   const filteredItemsTotal = filteredItems.reduce((total, item) => total + item.rate, 0)
   const groupedItems = [...filteredItems.reduce((groups, item) => {
-    const key = item.name.toLocaleLowerCase()
+    const key = `${item.name.toLocaleLowerCase()}:${item.quantityUnit}`
     const existingGroup = groups.get(key)
     if (existingGroup) {
-      existingGroup.weightKg += item.weightKg
+      existingGroup.quantity += item.quantity
       existingGroup.rate += item.rate
       existingGroup.additions.push(item)
     } else {
-      groups.set(key, { key, name: item.name, weightKg: item.weightKg, rate: item.rate, additions: [item] })
+      groups.set(key, {
+        key,
+        name: item.name,
+        quantity: item.quantity,
+        quantityUnit: item.quantityUnit,
+        rate: item.rate,
+        additions: [item],
+      })
     }
     return groups
   }, new Map()).values()]
@@ -314,7 +321,7 @@ function OwnerDashboard({ username, onSignOut }) {
         rows: sortedItems.map((item) => [
           item.name,
           formatAddedDate(item.dateAdded ?? item.createdAt),
-          `${item.weightKg} kg`,
+          `${item.quantity} ${item.quantityUnit}`,
           `INR ${pdfCurrencyFormatter.format(item.rate)}`,
         ]),
         totalLabel: `Total amount: INR ${pdfCurrencyFormatter.format(filteredItemsTotal)}`,
@@ -362,7 +369,8 @@ function OwnerDashboard({ username, onSignOut }) {
     const formData = new FormData(event.currentTarget)
     setPendingItem({
       name: String(formData.get('name') ?? '').trim(),
-      weightKg: String(formData.get('weightKg') ?? ''),
+      quantity: String(formData.get('quantity') ?? ''),
+      quantityUnit: String(formData.get('quantityUnit') ?? ''),
       rate: String(formData.get('rate') ?? ''),
       dateAdded: String(formData.get('dateAdded') ?? ''),
     })
@@ -383,7 +391,8 @@ function OwnerDashboard({ username, onSignOut }) {
         method: 'POST',
         body: JSON.stringify({
           name: pendingItem.name,
-          weightKg: pendingItem.weightKg,
+          quantity: pendingItem.quantity,
+          quantityUnit: pendingItem.quantityUnit,
           rate: pendingItem.rate,
           dateAdded: pendingItem.dateAdded,
         }),
@@ -574,10 +583,16 @@ function OwnerDashboard({ username, onSignOut }) {
                       </p>
                     )}
                   </div>
-                  <label>
-                    Weight (kg)
-                    <input min="0.01" name="weightKg" placeholder="e.g. 25" required step="0.01" type="number" />
-                  </label>
+                  <div className="quantity-entry-field">
+                    <label htmlFor="item-quantity">Quantity</label>
+                    <div className="quantity-entry-controls">
+                      <input id="item-quantity" min="0.01" name="quantity" placeholder="e.g. 25" required step="0.01" type="number" />
+                      <select aria-label="Quantity unit" defaultValue="kg" name="quantityUnit">
+                        <option value="kg">kgs</option>
+                        <option value="pieces">pieces</option>
+                      </select>
+                    </div>
+                  </div>
                   <label>
                     Total rate
                     <input min="0.01" name="rate" placeholder="e.g. 120" required step="0.01" type="number" />
@@ -808,7 +823,7 @@ function OwnerDashboard({ username, onSignOut }) {
                               </span>
                               <span className="item-group-total item-group-quantity">
                                 <small>Total quantity</small>
-                                <strong>{group.weightKg} kg</strong>
+                                <strong>{group.quantity} {group.quantityUnit}</strong>
                               </span>
                             </span>
                           </span>
@@ -824,13 +839,13 @@ function OwnerDashboard({ username, onSignOut }) {
                               <span className="addition-detail addition-price">
                                 <small>Price</small>
                                 <strong>{formatCurrency(addition.rate)}</strong>
-                                <small className="addition-price-per-kg">
-                                  {formatCurrency(addition.rate / addition.weightKg)} / kg
+                                <small className="addition-price-per-unit">
+                                  {formatCurrency(addition.rate / addition.quantity)} / {addition.quantityUnit}
                                 </small>
                               </span>
                               <span className="addition-detail addition-quantity">
                                 <small>Quantity</small>
-                                <strong>{addition.weightKg} kg</strong>
+                                <strong>{addition.quantity} {addition.quantityUnit}</strong>
                               </span>
                             </li>
                           ))}
@@ -933,7 +948,7 @@ function OwnerDashboard({ username, onSignOut }) {
               </div>
               <div className="item-confirmation-value confirmation-quantity">
                 <span>Quantity</span>
-                <strong>{pendingItem.weightKg} kg</strong>
+                <strong>{pendingItem.quantity} {pendingItem.quantityUnit}</strong>
               </div>
             </div>
             <div className="item-confirmation-actions">

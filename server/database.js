@@ -5,7 +5,8 @@ function mapItem(item) {
   return {
     id: item.id,
     name: item.name,
-    weightKg: Number(item.weight_kg),
+    quantity: Number(item.weight_kg),
+    quantityUnit: item.quantity_unit,
     rate: Number(item.total_rate),
     dateAdded: item.date_added,
     createdAt: item.created_at,
@@ -87,7 +88,7 @@ export function createOwnerDatabase(env = process.env) {
       const [items, employees, payments] = await Promise.all([
         getResult(
           supabase.from('items')
-            .select('id,name,weight_kg,total_rate,date_added,created_at')
+            .select('id,name,weight_kg,quantity_unit,total_rate,date_added,created_at')
             .order('date_added', { ascending: false })
             .order('created_at', { ascending: false })
         ),
@@ -114,17 +115,18 @@ export function createOwnerDatabase(env = process.env) {
     },
 
     // Add an item
-    async addItem({ name, weightKg, rate, dateAdded }) {
+    async addItem({ name, quantity, quantityUnit, rate, dateAdded }) {
       const supabase = getClient()
 
       const item = await getResult(
         supabase.from('items').insert({
           name,
-          weight_kg: weightKg,
+          weight_kg: quantity,
+          quantity_unit: quantityUnit,
           total_rate: rate,
           date_added: dateAdded,
         }).select(
-          'id,name,weight_kg,total_rate,date_added,created_at'
+          'id,name,weight_kg,quantity_unit,total_rate,date_added,created_at'
         ).single()
       )
 

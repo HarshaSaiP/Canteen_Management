@@ -424,7 +424,8 @@ export function createAuthHandler({
             ? payload.name.trim()
             : ''
 
-          const weightKg = Number(payload?.weightKg)
+          const quantity = Number(payload?.quantity)
+          const quantityUnit = payload?.quantityUnit
           const rate = Number(payload?.rate)
           const dateAdded = payload?.dateAdded
 
@@ -432,21 +433,23 @@ export function createAuthHandler({
             !payload ||
             !name ||
             name.length > 100 ||
-            !Number.isFinite(weightKg) ||
-            weightKg <= 0 ||
+            !Number.isFinite(quantity) ||
+            quantity <= 0 ||
+            !['kg', 'pieces'].includes(quantityUnit) ||
             !Number.isFinite(rate) ||
             rate <= 0 ||
             !isValidDateOnly(dateAdded)
           ) {
             sendJson(response, 400, {
-              error: 'Enter an item name, weight, total rate, and valid date added.',
+              error: 'Enter an item name, quantity, unit, total rate, and valid date added.',
             })
             return
           }
 
           const item = await database.addItem({
             name,
-            weightKg,
+            quantity,
+            quantityUnit,
             rate,
             dateAdded,
           })
