@@ -620,6 +620,14 @@ a:focus-visible,
   font-weight: 600;
 }
 
+.item-name-control {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .quantity-entry-field {
   display: flex;
   min-width: 0;

@@ -408,7 +408,6 @@ function OwnerDashboard({ username, onSignOut }) {
       setItemName('')
       setItemQuantityUnit('kg')
       setPendingItem(null)
-      setActiveOption('items')
     } catch (requestError) {
       handleRequestError(requestError)
     } finally {
@@ -549,27 +548,52 @@ function OwnerDashboard({ username, onSignOut }) {
                 </div>
                 <form className="workspace-form" onSubmit={reviewItemAddition} ref={addItemFormRef}>
                   <div className="item-name-field">
-                    <label htmlFor="new-item-name">Item name</label>
-                    <input
-                      aria-controls="existing-item-names"
-                      aria-expanded={shouldShowItemNameSuggestions}
-                      aria-autocomplete="list"
-                      autoComplete="off"
-                      id="new-item-name"
-                      name="name"
-                      onChange={(event) => {
-                        const nextItemName = event.target.value
-                        setItemName(nextItemName)
-                        setShowItemNameSuggestions(true)
-                        const matchingItem = items.find(
-                          (item) => item.name.toLocaleLowerCase() === nextItemName.trim().toLocaleLowerCase(),
-                        )
-                        setItemQuantityUnit(matchingItem?.quantityUnit ?? 'kg')
-                      }}
-                      placeholder="e.g. Ragi flour"
-                      required
-                      value={itemName}
-                    />
+                    <div className="item-name-control">
+                      <label htmlFor="new-item-name">Item name</label>
+                      <input
+                        aria-controls="existing-item-names"
+                        aria-expanded={shouldShowItemNameSuggestions}
+                        aria-autocomplete="list"
+                        autoComplete="off"
+                        id="new-item-name"
+                        name="name"
+                        onChange={(event) => {
+                          const nextItemName = event.target.value
+                          setItemName(nextItemName)
+                          setShowItemNameSuggestions(true)
+                          const matchingItem = items.find(
+                            (item) => item.name.toLocaleLowerCase() === nextItemName.trim().toLocaleLowerCase(),
+                          )
+                          setItemQuantityUnit(matchingItem?.quantityUnit ?? 'kg')
+                        }}
+                        placeholder="e.g. Ragi flour"
+                        required
+                        value={itemName}
+                      />
+                      {shouldShowItemNameSuggestions && (
+                        <ul className="item-name-suggestions" id="existing-item-names">
+                          {matchingItemNames.map((name) => (
+                            <li key={name}>
+                              <button
+                                aria-label={`Use existing item name ${name}`}
+                                onClick={() => {
+                                  setItemName(name)
+                                  const matchingItem = items.find(
+                                    (item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                                  )
+                                  setItemQuantityUnit(matchingItem?.quantityUnit ?? 'kg')
+                                  setShowItemNameSuggestions(false)
+                                }}
+                                type="button"
+                              >
+                                <span>{name}</span>
+                                <small>{name === exactItemMatch ? 'Already in catalog' : 'Use existing name'}</small>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                     <label htmlFor="item-remarks">Remarks</label>
                     <textarea
                       id="item-remarks"
@@ -578,29 +602,6 @@ function OwnerDashboard({ username, onSignOut }) {
                       placeholder="Optional notes about this item"
                       rows="3"
                     />
-                    {shouldShowItemNameSuggestions && (
-                      <ul className="item-name-suggestions" id="existing-item-names">
-                        {matchingItemNames.map((name) => (
-                          <li key={name}>
-                            <button
-                              aria-label={`Use existing item name ${name}`}
-                              onClick={() => {
-                                setItemName(name)
-                                const matchingItem = items.find(
-                                  (item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
-                                )
-                                setItemQuantityUnit(matchingItem?.quantityUnit ?? 'kg')
-                                setShowItemNameSuggestions(false)
-                              }}
-                              type="button"
-                            >
-                              <span>{name}</span>
-                              <small>{name === exactItemMatch ? 'Already in catalog' : 'Use existing name'}</small>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                     {exactItemMatch && (
                       <p aria-live="polite" className="item-name-status">
                         “{exactItemMatch}” already exists. Saving will add another entry with this name, using {existingItem?.quantityUnit === 'pieces' ? 'pieces' : 'kgs'}.
