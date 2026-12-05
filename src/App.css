@@ -654,9 +654,16 @@ a:focus-visible,
 }
 
 .item-entry-panel .workspace-form input,
-.item-entry-panel .workspace-form select {
+.item-entry-panel .workspace-form select,
+.item-entry-panel .workspace-form textarea {
   height: 48px;
   font-size: 14px;
+}
+
+.item-entry-panel .workspace-form textarea {
+  min-height: 84px;
+  padding: 10px 12px;
+  resize: vertical;
 }
 
 .item-entry-panel .submit-button {
@@ -874,8 +881,10 @@ a:focus-visible,
 }
 
 .workspace-form input,
-.workspace-form select {
+.workspace-form select,
+.workspace-form textarea {
   width: 100%;
+  min-width: 0;
   height: 44px;
   padding: 0 12px;
   border: 1px solid #dfe4d9;
@@ -887,13 +896,20 @@ a:focus-visible,
 }
 
 .workspace-form input:focus,
-.workspace-form select:focus {
+.workspace-form select:focus,
+.workspace-form textarea:focus {
   border-color: #7e9c70;
   box-shadow: 0 0 0 3px rgb(83 121 72 / 13%);
 }
 
 .workspace-form input::placeholder {
   color: #a5aa9f;
+}
+
+.workspace-form textarea {
+  min-height: 72px;
+  color: #293a2f;
+  font: inherit;
 }
 
 .item-name-suggestions {
@@ -1113,6 +1129,29 @@ a:focus-visible,
 .item-filter-control select:focus {
   border-color: #7e9c70;
   box-shadow: 0 0 0 3px rgb(83 121 72 / 13%);
+}
+
+.addition-remarks {
+  color: #697365;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.item-confirmation-remarks {
+  margin: 14px 0 0;
+  color: #697365;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.item-confirmation-remarks span {
+  color: #3a493e;
+  font-weight: 600;
 }
 
 .item-date-filter {

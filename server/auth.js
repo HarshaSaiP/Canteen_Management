@@ -424,6 +424,9 @@ export function createAuthHandler({
             ? payload.name.trim()
             : ''
 
+          const remarks = typeof payload?.remarks === 'string'
+            ? payload.remarks.trim()
+            : ''
           const quantity = Number(payload?.quantity)
           const quantityUnit = payload?.quantityUnit
           const rate = Number(payload?.rate)
@@ -433,6 +436,8 @@ export function createAuthHandler({
             !payload ||
             !name ||
             name.length > 100 ||
+            (payload.remarks !== undefined && typeof payload.remarks !== 'string') ||
+            remarks.length > 500 ||
             !Number.isFinite(quantity) ||
             quantity <= 0 ||
             !['kg', 'pieces'].includes(quantityUnit) ||
@@ -448,6 +453,7 @@ export function createAuthHandler({
 
           const item = await database.addItem({
             name,
+            remarks,
             quantity,
             quantityUnit,
             rate,

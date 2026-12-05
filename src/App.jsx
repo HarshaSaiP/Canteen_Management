@@ -228,6 +228,7 @@ function OwnerDashboard({ username, onSignOut }) {
   const [employees, setEmployees] = useState([])
   const [payments, setPayments] = useState([])
   const [itemName, setItemName] = useState('')
+  const [itemQuantityUnit, setItemQuantityUnit] = useState('kg')
   const [showItemNameSuggestions, setShowItemNameSuggestions] = useState(false)
   const [itemSearch, setItemSearch] = useState('')
   const [expandedItemName, setExpandedItemName] = useState('')
@@ -254,6 +255,9 @@ function OwnerDashboard({ username, onSignOut }) {
     : []
   const shouldShowItemNameSuggestions = showItemNameSuggestions && matchingItemNames.length > 0
   const exactItemMatch = itemNames.find((name) => name.toLocaleLowerCase() === normalizedItemName)
+  const existingItem = exactItemMatch
+    ? items.find((item) => item.name.toLocaleLowerCase() === exactItemMatch.toLocaleLowerCase())
+    : null
   const normalizedItemSearch = itemSearch.trim().toLocaleLowerCase()
   const isDateRangeInvalid = Boolean(
     dateFilterStart && dateFilterEnd && dateFilterStart > dateFilterEnd,
@@ -369,6 +373,7 @@ function OwnerDashboard({ username, onSignOut }) {
     const formData = new FormData(event.currentTarget)
     setPendingItem({
       name: String(formData.get('name') ?? '').trim(),
+      remarks: String(formData.get('remarks') ?? '').trim(),
       quantity: String(formData.get('quantity') ?? ''),
       quantityUnit: String(formData.get('quantityUnit') ?? ''),
       rate: String(formData.get('rate') ?? ''),
@@ -391,6 +396,7 @@ function OwnerDashboard({ username, onSignOut }) {
         method: 'POST',
         body: JSON.stringify({
           name: pendingItem.name,
+          remarks: pendingItem.remarks,
           quantity: pendingItem.quantity,
           quantityUnit: pendingItem.quantityUnit,
           rate: pendingItem.rate,
@@ -400,6 +406,7 @@ function OwnerDashboard({ username, onSignOut }) {
       setItems((currentItems) => [item, ...currentItems])
       addItemFormRef.current?.reset()
       setItemName('')
+      setItemQuantityUnit('kg')
       setPendingItem(null)
       setActiveOption('items')
     } catch (requestError) {
@@ -551,12 +558,25 @@ function OwnerDashboard({ username, onSignOut }) {
                       id="new-item-name"
                       name="name"
                       onChange={(event) => {
-                        setItemName(event.target.value)
+                        const nextItemName = event.target.value
+                        setItemName(nextItemName)
                         setShowItemNameSuggestions(true)
+                        const matchingItem = items.find(
+                          (item) => item.name.toLocaleLowerCase() === nextItemName.trim().toLocaleLowerCase(),
+                        )
+                        setItemQuantityUnit(matchingItem?.quantityUnit ?? 'kg')
                       }}
                       placeholder="e.g. Ragi flour"
                       required
                       value={itemName}
+                    />
+                    <label htmlFor="item-remarks">Remarks</label>
+                    <textarea
+                      id="item-remarks"
+                      maxLength="500"
+                      name="remarks"
+                      placeholder="Optional notes about this item"
+                      rows="3"
                     />
                     {shouldShowItemNameSuggestions && (
                       <ul className="item-name-suggestions" id="existing-item-names">
@@ -566,6 +586,10 @@ function OwnerDashboard({ username, onSignOut }) {
                               aria-label={`Use existing item name ${name}`}
                               onClick={() => {
                                 setItemName(name)
+                                const matchingItem = items.find(
+                                  (item) => item.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                                )
+                                setItemQuantityUnit(matchingItem?.quantityUnit ?? 'kg')
                                 setShowItemNameSuggestions(false)
                               }}
                               type="button"
@@ -579,7 +603,7 @@ function OwnerDashboard({ username, onSignOut }) {
                     )}
                     {exactItemMatch && (
                       <p aria-live="polite" className="item-name-status">
-                        “{exactItemMatch}” already exists. Saving will add another entry with this name.
+                        “{exactItemMatch}” already exists. Saving will add another entry with this name, using {existingItem?.quantityUnit === 'pieces' ? 'pieces' : 'kgs'}.
                       </p>
                     )}
                   </div>
@@ -587,10 +611,16 @@ function OwnerDashboard({ username, onSignOut }) {
                     <label htmlFor="item-quantity">Quantity</label>
                     <div className="quantity-entry-controls">
                       <input id="item-quantity" min="0.01" name="quantity" placeholder="e.g. 25" required step="0.01" type="number" />
-                      <select aria-label="Quantity unit" defaultValue="kg" name="quantityUnit">
+                      <select
+                        aria-label="Quantity unit"
+                        disabled={Boolean(existingItem)}
+                        onChange={(event) => setItemQuantityUnit(event.target.value)}
+                        value={itemQuantityUnit}
+                      >
                         <option value="kg">kgs</option>
                         <option value="pieces">pieces</option>
                       </select>
+                      <input name="quantityUnit" type="hidden" value={itemQuantityUnit} />
                     </div>
                   </div>
                   <label>
@@ -748,8 +778,8 @@ function OwnerDashboard({ username, onSignOut }) {
                       value={itemSearch}
                     />
                   </label>
-                  <label className="item-filter-control" htmlFor="item-name-filter">
-                    Filter by item
+                  <div className="item-filter-control">
+                    <label htmlFor="item-name-filter">Filter by item</label>
                     <select
                       id="item-name-filter"
                       onChange={(event) => setSelectedItem(event.target.value)}
@@ -758,7 +788,7 @@ function OwnerDashboard({ username, onSignOut }) {
                       <option value="">All items</option>
                       {itemNames.map((name) => <option key={name} value={name}>{name}</option>)}
                     </select>
-                  </label>
+                  </div>
                   <div aria-label="Filter by date" className="item-filter-control item-date-range-control" role="group">
                     <div className="item-date-filter">
                       <label className="item-date-input" htmlFor="item-date-start">
@@ -835,6 +865,9 @@ function OwnerDashboard({ username, onSignOut }) {
                               <span className="addition-detail addition-date">
                                 <small>Date added</small>
                                 <strong>{formatAddedDate(addition.dateAdded ?? addition.createdAt)}</strong>
+                                {addition.remarks && (
+                                  <span className="addition-remarks">{addition.remarks}</span>
+                                )}
                               </span>
                               <span className="addition-detail addition-price">
                                 <small>Price</small>
@@ -941,6 +974,11 @@ function OwnerDashboard({ username, onSignOut }) {
               <span>Item name</span>
               <strong>{pendingItem.name}</strong>
             </div>
+            {pendingItem.remarks && (
+              <p className="item-confirmation-remarks">
+                <span>Remarks: </span>{pendingItem.remarks}
+              </p>
+            )}
             <div className="item-confirmation-values">
               <div className="item-confirmation-value confirmation-price">
                 <span>Price</span>

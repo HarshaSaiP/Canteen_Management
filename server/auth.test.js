@@ -142,6 +142,7 @@ test('owner data requires a valid session and persists item changes', async (con
     },
     body: JSON.stringify({
       name: 'Ragi flour',
+      remarks: 'Fresh batch',
       quantity: '12.5',
       quantityUnit: 'kg',
       rate: '120',
@@ -154,6 +155,7 @@ test('owner data requires a valid session and persists item changes', async (con
   const createdItem = await addItem.json()
 
   assert.equal(createdItem.quantity, 12.5)
+  assert.equal(createdItem.remarks, 'Fresh batch')
   assert.equal(createdItem.quantityUnit, 'kg')
   assert.equal(createdItem.rate, 120)
   assert.equal(createdItem.dateAdded, '2025-01-15')
@@ -194,6 +196,24 @@ test('owner data requires a valid session and persists item changes', async (con
   })
 
   assert.equal(invalidQuantityUnitItem.status, 400)
+
+  const invalidRemarksItem = await fetch(`${baseUrl}/api/items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      name: 'Long remarks',
+      remarks: 'x'.repeat(501),
+      quantity: 1,
+      quantityUnit: 'kg',
+      rate: 10,
+      dateAdded: '2025-01-15',
+    }),
+  })
+
+  assert.equal(invalidRemarksItem.status, 400)
 
   // Invalid dates should be rejected.
   const invalidDateItem = await fetch(`${baseUrl}/api/items`, {
