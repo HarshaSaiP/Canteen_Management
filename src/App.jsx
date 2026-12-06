@@ -868,6 +868,21 @@ function OwnerDashboard({ username, onSignOut }) {
                   Showing {groupedItems.length} of {itemNames.length} {itemNames.length === 1 ? 'product' : 'products'}
                   {' '}({filteredItems.length} {filteredItems.length === 1 ? 'addition' : 'additions'})
                 </p>
+                <div className="item-list-summary">
+                  <p className="item-total-amount">
+                    <span>Total amount</span>
+                    <strong>{formatCurrency(filteredItemsTotal)}</strong>
+                  </p>
+                  <button
+                    className="submit-button report-download-button"
+                    disabled={filteredItems.length === 0 || isDateRangeInvalid || isDownloadingItemsPdf}
+                    onClick={downloadItemsPdf}
+                    type="button"
+                  >
+                    {isDownloadingItemsPdf ? 'Preparing PDF…' : 'Download PDF'}
+                    {!isDownloadingItemsPdf && <span aria-hidden="true">↓</span>}
+                  </button>
+                </div>
                 <ul className="record-list item-list">
                   {groupedItems.map((group) => {
                     const isExpanded = expandedItemName === group.key
@@ -937,19 +952,6 @@ function OwnerDashboard({ username, onSignOut }) {
                     <li className="empty-state">No items match your search and filters.</li>
                   )}
                 </ul>
-                <p className="item-total-amount">
-                  <span>Total amount</span>
-                  <strong>{formatCurrency(filteredItemsTotal)}</strong>
-                </p>
-                <button
-                  className="submit-button report-download-button"
-                  disabled={filteredItems.length === 0 || isDateRangeInvalid || isDownloadingItemsPdf}
-                  onClick={downloadItemsPdf}
-                  type="button"
-                >
-                  {isDownloadingItemsPdf ? 'Preparing PDF…' : 'Download PDF'}
-                  {!isDownloadingItemsPdf && <span aria-hidden="true">↓</span>}
-                </button>
               </div>
             )}
           </section>

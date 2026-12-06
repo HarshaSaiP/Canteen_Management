@@ -1215,15 +1215,24 @@ a:focus-visible,
 }
 
 .item-list {
+  margin-top: 12px;
+}
+
+.item-list-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-top: 10px;
 }
 
 .item-total-amount {
   display: flex;
+  min-width: 0;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 14px 0 0;
+  margin: 0;
   padding: 13px 16px;
   border: 1px solid #dfe7d7;
   border-radius: 7px;
@@ -1241,7 +1250,7 @@ a:focus-visible,
 .report-download-button {
   width: fit-content;
   min-width: 170px;
-  margin: 24px 0 0 auto;
+  margin: 0;
   padding: 0 20px;
 }
 
@@ -1737,6 +1746,25 @@ a:focus-visible,
 }
 
 @media (max-width: 520px) {
+  .item-list-summary {
+    gap: 8px;
+  }
+
+  .item-total-amount {
+    gap: 6px;
+    padding: 11px 10px;
+    font-size: 13px;
+  }
+
+  .item-total-amount strong {
+    font-size: 15px;
+  }
+
+  .report-download-button {
+    min-width: 136px;
+    padding: 0 10px;
+  }
+
   .item-filters {
     grid-template-columns: 1fr;
   }
