@@ -1410,6 +1410,86 @@ a:focus-visible,
   background: #edf2e8;
 }
 
+.item-removal-button {
+  align-self: center;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #efd6cf;
+  border-radius: 6px;
+  background: #fcf0ed;
+  color: #9c3d32;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.item-removal-button:hover {
+  border-color: #9c3d32;
+  background: #9c3d32;
+  color: #fff;
+}
+
+.item-removal-button:focus-visible {
+  outline: 3px solid rgb(161 77 55 / 35%);
+  outline-offset: 2px;
+}
+
+.item-removal-dialog .item-confirmation-content .eyebrow,
+.item-removal-dialog .item-confirmation-description {
+  color: #a14d37;
+}
+
+.item-removal-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 16px 18px;
+  border: 1px solid #efd6cf;
+  border-radius: 9px;
+  background: #fcf0ed;
+}
+
+.item-removal-summary span,
+.item-removal-summary small {
+  color: #80584f;
+  font-size: 13px;
+}
+
+.item-removal-summary strong {
+  color: #71362e;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.item-removal-confirm-button {
+  min-width: 150px;
+  height: 49px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #9c3d32;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.item-removal-confirm-button:hover {
+  background: #843328;
+}
+
+.item-removal-confirm-button:focus-visible {
+  outline: 3px solid rgb(161 77 55 / 35%);
+  outline-offset: 3px;
+}
+
+.item-removal-confirm-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .addition-quantity strong {
   color: #315c43;
 }

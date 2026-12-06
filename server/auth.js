@@ -464,6 +464,25 @@ export function createAuthHandler({
           return
         }
 
+        // Delete item
+        const itemId = url.pathname.match(
+          /^\/api\/items\/([0-9a-f-]+)$/i
+        )?.[1]
+
+        if (itemId && request.method === 'DELETE') {
+          const removed = await database.removeItem(itemId)
+
+          if (!removed) {
+            sendJson(response, 404, {
+              error: 'Item was not found.',
+            })
+            return
+          }
+
+          sendJson(response, 200, { deleted: true })
+          return
+        }
+
         // Add employee
         if (
           url.pathname === '/api/employees' &&

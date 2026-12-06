@@ -26,6 +26,12 @@ test('owner data requires a valid session and persists item changes', async (con
       return savedItem
     },
 
+    async removeItem(id) {
+      const found = data.items.some((item) => item.id === id)
+      data.items = data.items.filter((item) => item.id !== id)
+      return found
+    },
+
     async addEmployee(employee) {
       const savedEmployee = {
         id: randomUUID(),
@@ -244,6 +250,34 @@ test('owner data requires a valid session and persists item changes', async (con
     payments: [],
   })
 
+  const removeItem = await fetch(`${baseUrl}/api/items/${createdPiecesItem.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookie },
+  })
+
+  assert.equal(removeItem.status, 200)
+  assert.deepEqual(await removeItem.json(), { deleted: true })
+
+  const missingItemRemoval = await fetch(
+    `${baseUrl}/api/items/${createdPiecesItem.id}`,
+    {
+      method: 'DELETE',
+      headers: { Cookie: cookie },
+    },
+  )
+
+  assert.equal(missingItemRemoval.status, 404)
+
+  const ownerDataAfterItemRemoval = await fetch(`${baseUrl}/api/owner-data`, {
+    headers: { Cookie: cookie },
+  })
+
+  assert.deepEqual(await ownerDataAfterItemRemoval.json(), {
+    items: [createdItem],
+    employees: [],
+    payments: [],
+  })
+
   // Add an employee.
   const addEmployee = await fetch(`${baseUrl}/api/employees`, {
     method: 'POST',
@@ -301,7 +335,7 @@ test('owner data requires a valid session and persists item changes', async (con
   )
 
   assert.deepEqual(await ownerDataAfterRemoval.json(), {
-    items: [createdPiecesItem, createdItem],
+    items: [createdItem],
     employees: [],
     payments: [],
   })

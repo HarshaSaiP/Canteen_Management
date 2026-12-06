@@ -239,12 +239,15 @@ function OwnerDashboard({ username, onSignOut }) {
   const [isDownloadingItemsPdf, setIsDownloadingItemsPdf] = useState(false)
   const [pendingItem, setPendingItem] = useState(null)
   const [isSavingItem, setIsSavingItem] = useState(false)
+  const [pendingItemRemoval, setPendingItemRemoval] = useState(null)
+  const [isRemovingItem, setIsRemovingItem] = useState(false)
   const [pendingEmployeeRemoval, setPendingEmployeeRemoval] = useState(null)
   const [isRemovingEmployee, setIsRemovingEmployee] = useState(false)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const addItemFormRef = useRef(null)
   const itemConfirmationDialogRef = useRef(null)
+  const itemRemovalDialogRef = useRef(null)
   const employeeRemovalDialogRef = useRef(null)
 
   const itemNames = [...new Map(items.map((item) => [item.name.toLocaleLowerCase(), item.name])).values()]
@@ -300,6 +303,13 @@ function OwnerDashboard({ username, onSignOut }) {
     if (pendingItem && !dialog.open) dialog.showModal()
     if (!pendingItem && dialog.open) dialog.close()
   }, [pendingItem])
+
+  useEffect(() => {
+    const dialog = itemRemovalDialogRef.current
+    if (!dialog) return
+    if (pendingItemRemoval && !dialog.open) dialog.showModal()
+    if (!pendingItemRemoval && dialog.open) dialog.close()
+  }, [pendingItemRemoval])
 
   useEffect(() => {
     const dialog = employeeRemovalDialogRef.current
@@ -481,6 +491,33 @@ function OwnerDashboard({ username, onSignOut }) {
       handleRequestError(requestError)
     } finally {
       setIsRemovingEmployee(false)
+    }
+  }
+
+  function requestItemRemoval(item) {
+    setError('')
+    setPendingItemRemoval(item)
+  }
+
+  function cancelItemRemoval() {
+    if (isRemovingItem) return
+    setPendingItemRemoval(null)
+  }
+
+  async function confirmItemRemoval() {
+    if (!pendingItemRemoval) return
+    const itemId = pendingItemRemoval.id
+    setError('')
+    setIsRemovingItem(true)
+    try {
+      await requestJson(`/api/items/${itemId}`, { method: 'DELETE' })
+      setItems((currentItems) => currentItems.filter((item) => item.id !== itemId))
+      setPendingItemRemoval(null)
+    } catch (requestError) {
+      handleRequestError(requestError)
+      setPendingItemRemoval(null)
+    } finally {
+      setIsRemovingItem(false)
     }
   }
 
@@ -881,6 +918,14 @@ function OwnerDashboard({ username, onSignOut }) {
                                 <small>Quantity</small>
                                 <strong>{addition.quantity} {addition.quantityUnit}</strong>
                               </span>
+                              <button
+                                aria-label={`Delete ${group.name} entry from ${formatAddedDate(addition.dateAdded ?? addition.createdAt)}`}
+                                className="item-removal-button"
+                                onClick={() => requestItemRemoval(addition)}
+                                type="button"
+                              >
+                                Delete
+                              </button>
                             </li>
                           ))}
                         </ul>
@@ -910,6 +955,54 @@ function OwnerDashboard({ username, onSignOut }) {
           </section>
         )}
       </section>
+      <dialog
+        aria-describedby="item-removal-description"
+        aria-labelledby="item-removal-title"
+        className="item-confirmation-dialog item-removal-dialog"
+        onCancel={(event) => {
+          event.preventDefault()
+          cancelItemRemoval()
+        }}
+        ref={itemRemovalDialogRef}
+      >
+        {pendingItemRemoval && (
+          <div className="item-confirmation-content">
+            <p className="eyebrow">PRODUCT CATALOG</p>
+            <h2 id="item-removal-title">Delete this item entry?</h2>
+            <p className="item-confirmation-description" id="item-removal-description">
+              This will permanently delete this item entry. This action cannot be undone.
+            </p>
+            <div className="item-removal-summary">
+              <span>Item</span>
+              <strong>{pendingItemRemoval.name}</strong>
+              <small>
+                {formatAddedDate(pendingItemRemoval.dateAdded ?? pendingItemRemoval.createdAt)}
+                {' · '}{pendingItemRemoval.quantity} {pendingItemRemoval.quantityUnit}
+                {' · '}{formatCurrency(pendingItemRemoval.rate)}
+              </small>
+            </div>
+            <div className="item-confirmation-actions">
+              <button
+                autoFocus
+                className="confirmation-cancel-button"
+                disabled={isRemovingItem}
+                onClick={cancelItemRemoval}
+                type="button"
+              >
+                Keep item
+              </button>
+              <button
+                className="item-removal-confirm-button"
+                disabled={isRemovingItem}
+                onClick={confirmItemRemoval}
+                type="button"
+              >
+                {isRemovingItem ? 'Deleting…' : 'Delete item'}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
       <dialog
         aria-describedby="employee-removal-description"
         aria-labelledby="employee-removal-title"

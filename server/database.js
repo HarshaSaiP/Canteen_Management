@@ -135,6 +135,21 @@ export function createOwnerDatabase(env = process.env) {
       return mapItem(item)
     },
 
+    // Remove an item entry
+    async removeItem(id) {
+      const supabase = getClient()
+
+      const item = await getResult(
+        supabase.from('items')
+          .delete()
+          .eq('id', id)
+          .select('id')
+          .maybeSingle()
+      )
+
+      return Boolean(item)
+    },
+
     // Add an employee
     async addEmployee({ name, role }) {
       const supabase = getClient()
