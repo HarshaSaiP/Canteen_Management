@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import shLogo from '../Logo/SH Logo.png'
+import shTitle from '../Logo/SH Title.png'
 import './App.css'
 
 async function requestJson(url, options = {}) {
@@ -79,12 +81,10 @@ async function downloadPdfReport({ title, fileName, headers, rows, totalLabel })
 
 function BrandMark() {
   return (
-    <span className="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32" fill="none">
-        <path d="M26.2 5.5C15.8 5.8 7.7 9.8 6.4 17c-.8 4.5 1.8 8.1 6.1 8.1 7.4 0 12.9-8.4 13.7-19.6Z" fill="currentColor" />
-        <path d="M8.4 24.1c3.6-5.3 7.6-9.3 13-12.8" stroke="#244633" strokeLinecap="round" strokeWidth="1.5" />
-      </svg>
-    </span>
+    <>
+      <img alt="" className="brand-mark" src={shLogo} />
+      <img alt="" className="brand-title" src={shTitle} />
+    </>
   )
 }
 
@@ -117,7 +117,6 @@ function LoginPage({ onLogin }) {
         <aside className="welcome-panel">
           <a className="brand" href="/" aria-label="Sri Harsha Ruchiram home">
             <BrandMark />
-            <span>Sri Harsha Ruchiram</span>
           </a>
 
           <div className="welcome-copy">
@@ -154,7 +153,6 @@ function LoginPage({ onLogin }) {
         <div className="form-panel">
           <div className="mobile-brand" aria-hidden="true">
             <BrandMark />
-            <span>Sri Harsha Ruchiram</span>
           </div>
 
           <div className="form-heading">
@@ -222,7 +220,7 @@ function LoginPage({ onLogin }) {
   )
 }
 
-function OwnerDashboard({ username, onSignOut }) {
+function OwnerDashboard({ onSignOut }) {
   const [activeOption, setActiveOption] = useState('')
   const [items, setItems] = useState([])
   const [employees, setEmployees] = useState([])
@@ -526,18 +524,11 @@ function OwnerDashboard({ username, onSignOut }) {
       <header className="dashboard-header">
         <a className="dashboard-brand" href="/" aria-label="Sri Harsha Ruchiram home">
           <BrandMark />
-          <span>Sri Harsha Ruchiram</span>
         </a>
         <button className="signout-button" onClick={onSignOut} type="button">Sign out</button>
       </header>
 
       <section className="dashboard-content">
-        <div className="dashboard-welcome">
-          <p className="eyebrow">OWNER DASHBOARD</p>
-          <h1>Welcome, {username}</h1>
-          <p>What would you like to take care of today?</p>
-        </div>
-
         <div className="dashboard-options" aria-label="Owner options">
           <button
             aria-pressed={activeOption === 'add'}
@@ -1113,7 +1104,6 @@ function OwnerDashboard({ username, onSignOut }) {
 }
 
 function App() {
-  const [username, setUsername] = useState('')
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
 
@@ -1122,12 +1112,11 @@ function App() {
     requestJson('/api/auth/session')
       .then((session) => {
         if (active && session.authenticated) {
-          setUsername(session.username)
           setIsAuthenticated(true)
         }
       })
       .catch(() => {
-        if (active) setUsername('')
+        if (active) setIsAuthenticated(false)
       })
       .finally(() => {
         if (active) setIsCheckingSession(false)
@@ -1138,11 +1127,10 @@ function App() {
   }, [])
 
   async function signIn(credentials) {
-    const session = await requestJson('/api/auth/login', {
+    await requestJson('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
     })
-    setUsername(session.username)
     setIsAuthenticated(true)
   }
 
@@ -1150,7 +1138,6 @@ function App() {
     try {
       await requestJson('/api/auth/logout', { method: 'POST' })
     } finally {
-      setUsername('')
       setIsAuthenticated(false)
     }
   }
@@ -1159,7 +1146,7 @@ function App() {
     return <main className="session-loading" role="status">Checking your secure session…</main>
   }
   if (isAuthenticated) {
-    return <OwnerDashboard username={username} onSignOut={signOut} />
+    return <OwnerDashboard onSignOut={signOut} />
   }
   return <LoginPage onLogin={signIn} />
 }
