@@ -250,16 +250,19 @@ test('owner data requires a valid session and persists item changes', async (con
     payments: [],
   })
 
-  const removeItem = await fetch(`${baseUrl}/api/items/${createdPiecesItem.id}`, {
-    method: 'DELETE',
-    headers: { Cookie: cookie },
-  })
+  const removeItem = await fetch(
+    `${baseUrl}/api/items?id=${createdPiecesItem.id}`,
+    {
+      method: 'DELETE',
+      headers: { Cookie: cookie },
+    },
+  )
 
   assert.equal(removeItem.status, 200)
   assert.deepEqual(await removeItem.json(), { deleted: true })
 
   const missingItemRemoval = await fetch(
-    `${baseUrl}/api/items/${createdPiecesItem.id}`,
+    `${baseUrl}/api/items?id=${createdPiecesItem.id}`,
     {
       method: 'DELETE',
       headers: { Cookie: cookie },

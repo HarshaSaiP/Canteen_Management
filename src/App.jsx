@@ -510,7 +510,7 @@ function OwnerDashboard({ username, onSignOut }) {
     setError('')
     setIsRemovingItem(true)
     try {
-      await requestJson(`/api/items/${itemId}`, { method: 'DELETE' })
+      await requestJson(`/api/items?id=${encodeURIComponent(itemId)}`, { method: 'DELETE' })
       setItems((currentItems) => currentItems.filter((item) => item.id !== itemId))
       setPendingItemRemoval(null)
     } catch (requestError) {

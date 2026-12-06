@@ -465,11 +465,20 @@ export function createAuthHandler({
         }
 
         // Delete item
-        const itemId = url.pathname.match(
+        const itemPath = url.pathname.match(
           /^\/api\/items\/([0-9a-f-]+)$/i
-        )?.[1]
+        )
+        const itemId = itemPath?.[1] ?? (
+          url.pathname === '/api/items'
+            ? url.searchParams.get('id')
+            : null
+        )
 
-        if (itemId && request.method === 'DELETE') {
+        if (
+          itemId &&
+          request.method === 'DELETE' &&
+          (url.pathname === '/api/items' || itemPath)
+        ) {
           const removed = await database.removeItem(itemId)
 
           if (!removed) {
