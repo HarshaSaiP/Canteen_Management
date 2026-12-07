@@ -536,21 +536,26 @@ export function createAuthHandler({
 
           const amount = Number(payload?.amount)
           const paidOn = payload?.paidOn
+          const remarks = typeof payload?.remarks === 'string'
+            ? payload.remarks.trim()
+            : ''
 
           if (
             !Number.isFinite(amount) ||
             amount <= 0 ||
-            !isValidDateOnly(paidOn)
+            !isValidDateOnly(paidOn) ||
+            (payload?.remarks !== undefined && typeof payload.remarks !== 'string') ||
+            remarks.length > 500
           ) {
             sendJson(response, 400, {
-              error: 'Enter a valid payment amount and date.',
+              error: 'Enter a valid payment amount, date, and remarks up to 500 characters.',
             })
             return
           }
 
           const payment = await database.addEmployeePayment(
             paymentRoute[1],
-            { amount, paidOn }
+            { amount, paidOn, remarks }
           )
 
           sendJson(response, 201, payment)

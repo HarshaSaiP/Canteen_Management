@@ -313,11 +313,32 @@ test('owner data requires a valid session and persists item changes', async (con
       body: JSON.stringify({
         amount: '10000',
         paidOn: '2025-01-31',
+        remarks: 'January advance',
       }),
     },
   )
 
   assert.equal(addPayment.status, 201)
+  const createdPayment = await addPayment.json()
+  assert.equal(createdPayment.remarks, 'January advance')
+
+  const invalidRemarksPayment = await fetch(
+    `${baseUrl}/api/employees/${createdEmployee.id}/payments`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookie,
+      },
+      body: JSON.stringify({
+        amount: '5000',
+        paidOn: '2025-02-01',
+        remarks: 'x'.repeat(501),
+      }),
+    },
+  )
+
+  assert.equal(invalidRemarksPayment.status, 400)
 
   // Remove the employee.
   const removeEmployee = await fetch(

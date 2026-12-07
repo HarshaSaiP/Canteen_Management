@@ -31,6 +31,7 @@ function mapPayment(payment) {
     amount: Number(payment.amount),
     currency: payment.currency,
     paidOn: payment.paid_on,
+    remarks: payment.remarks ?? '',
     createdAt: payment.created_at,
   }
 }
@@ -102,7 +103,7 @@ export function createOwnerDatabase(env = process.env) {
 
         getResult(
           supabase.from('employee_payments')
-            .select('id,employee_id,amount,currency,paid_on,created_at')
+            .select('id,employee_id,amount,currency,paid_on,remarks,created_at')
             .order('paid_on', { ascending: false })
             .order('created_at', { ascending: false })
         ),
@@ -183,7 +184,7 @@ export function createOwnerDatabase(env = process.env) {
     },
 
     // Add employee payment
-    async addEmployeePayment(employeeId, { amount, paidOn }) {
+    async addEmployeePayment(employeeId, { amount, paidOn, remarks }) {
       const supabase = getClient()
 
       const payment = await getResult(
@@ -192,8 +193,9 @@ export function createOwnerDatabase(env = process.env) {
           amount,
           currency: 'INR',
           paid_on: paidOn,
+          remarks,
         }).select(
-          'id,employee_id,amount,currency,paid_on,created_at'
+          'id,employee_id,amount,currency,paid_on,remarks,created_at'
         ).single()
       )
 

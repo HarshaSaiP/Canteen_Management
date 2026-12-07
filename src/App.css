@@ -1055,7 +1055,7 @@ a:focus-visible,
 }
 
 .payment-form {
-  grid-template-columns: minmax(0, 1.4fr) 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1.4fr) 1fr 1fr minmax(180px, 1.4fr) auto;
   align-items: end;
 }
 

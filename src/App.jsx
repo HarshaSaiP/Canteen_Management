@@ -455,6 +455,7 @@ function OwnerDashboard({ onSignOut }) {
         body: JSON.stringify({
           amount: formData.get('amount'),
           paidOn: formData.get('paidOn'),
+          remarks: formData.get('remarks') ?? '',
         }),
       })
       setPayments((currentPayments) => [payment, ...currentPayments])
@@ -723,6 +724,9 @@ function OwnerDashboard({ onSignOut }) {
                                     <span className="addition-detail addition-date">
                                       <small>Date paid</small>
                                       <strong>{formatAddedDate(payment.paidOn)}</strong>
+                                      {payment.remarks && (
+                                        <span className="addition-remarks">{payment.remarks}</span>
+                                      )}
                                     </span>
                                     <span className="addition-detail addition-price">
                                       <small>Amount paid</small>
@@ -764,6 +768,16 @@ function OwnerDashboard({ onSignOut }) {
                         Payment date
                         <input defaultValue={getTodayDateInputValue()} name="paidOn" required type="date" />
                       </label>
+                      <label htmlFor="payment-remarks">
+                        Remarks
+                        <textarea
+                          id="payment-remarks"
+                          maxLength="500"
+                          name="remarks"
+                          placeholder="Optional notes about this payment"
+                          rows="3"
+                        />
+                      </label>
                       <button className="submit-button" type="submit">Save payment <span aria-hidden="true">→</span></button>
                     </form>
                   ) : (
@@ -778,6 +792,9 @@ function OwnerDashboard({ onSignOut }) {
                           <span className="record-details">
                             <strong>{employee ? employee.name : 'Employee'}</strong>
                             <small>Paid on {formatAddedDate(payment.paidOn)}</small>
+                            {payment.remarks && (
+                              <span className="addition-remarks">{payment.remarks}</span>
+                            )}
                           </span>
                           <span className="quantity-badge">{formatCurrency(payment.amount)}</span>
                         </li>
