@@ -554,6 +554,156 @@ a:focus-visible,
   line-height: 1.5;
 }
 
+.expenditure-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.expenditure-chart {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid #e5e2d6;
+  border-radius: 12px;
+  background: #fffefa;
+}
+
+.expenditure-chart-heading {
+  display: flex;
+  min-height: 48px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.expenditure-chart-heading h2 {
+  margin: 0;
+  color: #293a2f;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.expenditure-chart-heading p {
+  margin: 5px 0 0;
+  color: #81877e;
+  font-size: 11px;
+}
+
+.chart-limit-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #737c70;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.chart-limit-control select {
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid #dfe4d9;
+  border-radius: 6px;
+  background: #fffefa;
+  color: #293a2f;
+  font: inherit;
+}
+
+.expenditure-bar-list {
+  display: grid;
+  gap: 13px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expenditure-bar-row {
+  display: grid;
+  grid-template-columns: minmax(68px, 1fr) minmax(48px, 1.6fr) minmax(76px, auto);
+  align-items: center;
+  gap: 9px;
+}
+
+.expenditure-item-name {
+  overflow: hidden;
+  color: #3a493e;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expenditure-bar-track {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf2e8;
+}
+
+.expenditure-bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8dbb7c, #28523a);
+}
+
+.expenditure-item-amount {
+  color: #293a2f;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.monthly-trend-chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart-grid-line {
+  stroke: #e8e9df;
+  stroke-width: 1;
+}
+
+.chart-axis-label {
+  fill: #81877e;
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+  font-size: 14px;
+}
+
+.chart-month-label {
+  font-size: 12px;
+}
+
+.monthly-trend-line {
+  fill: none;
+  stroke: #28523a;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+
+.monthly-trend-point {
+  fill: #fffefa;
+  stroke: #28523a;
+  stroke-width: 3;
+}
+
+.chart-empty-state {
+  display: grid;
+  min-height: 150px;
+  margin: 0;
+  place-items: center;
+  color: #81877e;
+  font-size: 12px;
+  text-align: center;
+}
+
 .dashboard-error {
   margin: 18px 0 0;
   color: #a14d37;
@@ -1730,6 +1880,10 @@ a:focus-visible,
   }
 
   .dashboard-options {
+    grid-template-columns: 1fr;
+  }
+
+  .expenditure-charts {
     grid-template-columns: 1fr;
   }
 

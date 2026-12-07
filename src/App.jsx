@@ -44,6 +44,157 @@ function formatCurrency(amount) {
   }).format(amount)
 }
 
+function formatCompactCurrency(amount) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(amount)
+}
+
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+function ExpenditureCharts({ items }) {
+  const [itemLimit, setItemLimit] = useState('10')
+  const [currentYear] = useState(() => new Date().getFullYear())
+  const expendituresByItem = [...items.reduce((totals, item) => {
+    const name = String(item.name ?? '').trim()
+    const amount = Number(item.rate)
+    if (!name || !Number.isFinite(amount)) return totals
+
+    const key = name.toLocaleLowerCase()
+    const existing = totals.get(key)
+    totals.set(key, {
+      name: existing?.name ?? name,
+      amount: (existing?.amount ?? 0) + amount,
+    })
+    return totals
+  }, new Map()).values()]
+    .sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name))
+  const visibleExpenditures = itemLimit === 'all'
+    ? expendituresByItem
+    : expendituresByItem.slice(0, Number(itemLimit))
+
+  const itemYears = items
+    .map((item) => String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10))
+    .filter((date) => /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(date))
+    .map((date) => Number(date.slice(0, 4)))
+  const trendYear = itemYears.length > 0 ? Math.max(...itemYears) : currentYear
+  const monthlyTotals = Array(12).fill(0)
+  items.forEach((item) => {
+    const date = String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10)
+    if (!/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(date) || Number(date.slice(0, 4)) !== trendYear) return
+
+    const amount = Number(item.rate)
+    if (Number.isFinite(amount)) monthlyTotals[Number(date.slice(5, 7)) - 1] += amount
+  })
+
+  const chartLeft = 86
+  const chartRight = 700
+  const chartTop = 30
+  const chartBottom = 330
+  const maxMonthlyTotal = Math.max(...monthlyTotals, 1)
+  const monthlyPoints = monthlyTotals.map((amount, index) => {
+    const x = chartLeft + (chartRight - chartLeft) * index / (monthlyTotals.length - 1)
+    const y = chartBottom - (chartBottom - chartTop) * amount / maxMonthlyTotal
+    return `${x},${y}`
+  }).join(' ')
+
+  return (
+    <section className="expenditure-charts" aria-label="Expenditure charts">
+      <article className="expenditure-chart">
+        <div className="expenditure-chart-heading">
+          <div>
+            <h2>Top items by expenditure</h2>
+            <p>Total purchase amount by item</p>
+          </div>
+          <label className="chart-limit-control">
+            <span>Show</span>
+            <select
+              aria-label="Number of items to show"
+              onChange={(event) => setItemLimit(event.target.value)}
+              value={itemLimit}
+            >
+              <option value="10">Top 10</option>
+              <option value="15">Top 15</option>
+              <option value="20">Top 20</option>
+              <option value="all">All items</option>
+            </select>
+          </label>
+        </div>
+        {visibleExpenditures.length > 0 ? (
+          <ol className="expenditure-bar-list">
+            {visibleExpenditures.map((item) => {
+              const maxAmount = expendituresByItem[0].amount
+              const width = maxAmount > 0 ? `${item.amount / maxAmount * 100}%` : '0%'
+              return (
+                <li className="expenditure-bar-row" key={item.name.toLocaleLowerCase()}>
+                  <span className="expenditure-item-name" title={item.name}>{item.name}</span>
+                  <span className="expenditure-bar-track" aria-hidden="true">
+                    <span className="expenditure-bar" style={{ width }} />
+                  </span>
+                  <strong className="expenditure-item-amount">{formatCurrency(item.amount)}</strong>
+                </li>
+              )
+            })}
+          </ol>
+        ) : (
+          <p className="chart-empty-state">Add items to see expenditure by item.</p>
+        )}
+      </article>
+
+      <article className="expenditure-chart">
+        <div className="expenditure-chart-heading">
+          <div>
+            <h2>Monthly expenditure trend</h2>
+            <p>Total item purchases in {trendYear}</p>
+          </div>
+        </div>
+        {items.length > 0 ? (
+          <svg
+            aria-label={`Monthly item expenditure trend for ${trendYear}`}
+            className="monthly-trend-chart"
+            role="img"
+            viewBox="0 0 720 400"
+          >
+            {[0, 1, 2, 3, 4].map((tick) => {
+              const amount = maxMonthlyTotal * tick / 4
+              const y = chartBottom - (chartBottom - chartTop) * tick / 4
+              return (
+                <g key={tick}>
+                  <line className="chart-grid-line" x1={chartLeft} x2={chartRight} y1={y} y2={y} />
+                  <text className="chart-axis-label" textAnchor="end" x={chartLeft - 8} y={y + 4}>
+                    {formatCompactCurrency(amount)}
+                  </text>
+                </g>
+              )
+            })}
+            <polyline className="monthly-trend-line" points={monthlyPoints} />
+            {monthlyTotals.map((amount, index) => {
+              const x = chartLeft + (chartRight - chartLeft) * index / (monthlyTotals.length - 1)
+              const y = chartBottom - (chartBottom - chartTop) * amount / maxMonthlyTotal
+              return (
+                <g key={index}>
+                  <circle className="monthly-trend-point" cx={x} cy={y} r="5">
+                    <title>{`${MONTH_NAMES[index]}: ${formatCurrency(amount)}`}</title>
+                  </circle>
+                  <text className="chart-axis-label chart-month-label" textAnchor="middle" x={x} y="375">
+                    {MONTH_LABELS[index]}
+                  </text>
+                </g>
+              )
+            })}
+          </svg>
+        ) : (
+          <p className="chart-empty-state">Add items to see the monthly expenditure trend.</p>
+        )}
+      </article>
+    </section>
+  )
+}
+
 async function downloadPdfReport({ title, fileName, headers, rows, totalLabel }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import('jspdf'),
@@ -564,6 +715,7 @@ function OwnerDashboard({ onSignOut }) {
         </div>
 
         {error && <p className="dashboard-error" role="alert">{error}</p>}
+        {!isLoading && !activeOption && <ExpenditureCharts items={items} />}
         {isLoading ? (
           <p className="dashboard-loading" role="status">Loading your workspace…</p>
         ) : (
