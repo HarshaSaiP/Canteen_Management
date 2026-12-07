@@ -29,6 +29,17 @@ body {
   margin: 0;
 }
 
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  background:
+    url('../Logo/SH Logo.png') center / min(60vw, 520px) auto no-repeat;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 button,
 input {
   font: inherit;
