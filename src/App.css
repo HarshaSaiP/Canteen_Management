@@ -450,6 +450,7 @@ a:focus-visible,
   text-decoration: none;
 }
 
+.home-button,
 .signout-button,
 .remove-button {
   border: 1px solid #d6ddce;
@@ -462,10 +463,18 @@ a:focus-visible,
   font-weight: 600;
 }
 
+.dashboard-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-button,
 .signout-button {
   padding: 9px 15px;
 }
 
+.home-button:hover,
 .signout-button:hover,
 .remove-button:hover {
   border-color: #97ae88;
@@ -602,6 +611,13 @@ a:focus-visible,
   margin: 5px 0 0;
   color: #81877e;
   font-size: 11px;
+}
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .chart-limit-control {

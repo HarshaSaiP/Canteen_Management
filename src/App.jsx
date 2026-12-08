@@ -59,8 +59,20 @@ const COPYRIGHT_YEAR = new Date().getFullYear()
 
 function ExpenditureCharts({ items }) {
   const [itemLimit, setItemLimit] = useState('10')
-  const [currentYear] = useState(() => new Date().getFullYear())
-  const expendituresByItem = [...items.reduce((totals, item) => {
+  const [monthFilter, setMonthFilter] = useState('all')
+  const [currentDate] = useState(() => new Date())
+  const currentYear = currentDate.getFullYear()
+  const selectedMonthIndex = currentYear * 12 + currentDate.getMonth() - Number(monthFilter)
+  const selectedYearMonth = monthFilter === 'all'
+    ? ''
+    : `${Math.floor(selectedMonthIndex / 12)}-${String(selectedMonthIndex % 12 + 1).padStart(2, '0')}`
+  const filteredItems = monthFilter === 'all'
+    ? items
+    : items.filter((item) => {
+      const date = String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10)
+      return /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(date) && date.slice(0, 7) === selectedYearMonth
+    })
+  const expendituresByItem = [...filteredItems.reduce((totals, item) => {
     const name = String(item.name ?? '').trim()
     const amount = Number(item.rate)
     if (!name || !Number.isFinite(amount)) return totals
@@ -111,19 +123,34 @@ function ExpenditureCharts({ items }) {
             <h2>Top items by expenditure</h2>
             <p>Total purchase amount by item</p>
           </div>
-          <label className="chart-limit-control">
-            <span>Show</span>
-            <select
-              aria-label="Number of items to show"
-              onChange={(event) => setItemLimit(event.target.value)}
-              value={itemLimit}
-            >
-              <option value="10">Top 10</option>
-              <option value="15">Top 15</option>
-              <option value="20">Top 20</option>
-              <option value="all">All items</option>
-            </select>
-          </label>
+          <div className="chart-controls">
+            <label className="chart-limit-control">
+              <span>Show</span>
+              <select
+                aria-label="Number of items to show"
+                onChange={(event) => setItemLimit(event.target.value)}
+                value={itemLimit}
+              >
+                <option value="10">Top 10</option>
+                <option value="15">Top 15</option>
+                <option value="20">Top 20</option>
+                <option value="all">All items</option>
+              </select>
+            </label>
+            <label className="chart-limit-control">
+              <span>Period</span>
+              <select
+                aria-label="Filter expenditure by month"
+                onChange={(event) => setMonthFilter(event.target.value)}
+                value={monthFilter}
+              >
+                <option value="0">This month</option>
+                <option value="1">Previous month</option>
+                <option value="2">Month before previous month</option>
+                <option value="all">All months</option>
+              </select>
+            </label>
+          </div>
         </div>
         {visibleExpenditures.length > 0 ? (
           <ol className="expenditure-bar-list">
@@ -678,7 +705,16 @@ function OwnerDashboard({ onSignOut }) {
         <a className="dashboard-brand" href="/" aria-label="Sri Harsha Ruchiram home">
           <BrandMark />
         </a>
-        <button className="signout-button" onClick={onSignOut} type="button">Sign out</button>
+        <div className="dashboard-header-actions">
+          <button
+            className="home-button"
+            onClick={() => { setActiveOption(''); setError('') }}
+            type="button"
+          >
+            Home
+          </button>
+          <button className="signout-button" onClick={onSignOut} type="button">Sign out</button>
+        </div>
       </header>
 
       <section className="dashboard-content">
