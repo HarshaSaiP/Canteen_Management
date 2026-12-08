@@ -55,6 +55,7 @@ function formatCompactCurrency(amount) {
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const COPYRIGHT_YEAR = new Date().getFullYear()
 
 function ExpenditureCharts({ items }) {
   const [itemLimit, setItemLimit] = useState('10')
@@ -1311,13 +1312,20 @@ function App() {
     }
   }
 
-  if (isCheckingSession) {
-    return <main className="session-loading" role="status">Checking your secure session…</main>
-  }
-  if (isAuthenticated) {
-    return <OwnerDashboard onSignOut={signOut} />
-  }
-  return <LoginPage onLogin={signIn} />
+  return (
+    <div className="app-shell">
+      {isCheckingSession ? (
+        <main className="session-loading" role="status">Checking your secure session…</main>
+      ) : isAuthenticated ? (
+        <OwnerDashboard onSignOut={signOut} />
+      ) : (
+        <LoginPage onLogin={signIn} />
+      )}
+      <footer className="site-footer">
+        &copy; {COPYRIGHT_YEAR} Sri Harsha Ruchiram. All rights reserved.
+      </footer>
+    </div>
+  )
 }
 
 export default App

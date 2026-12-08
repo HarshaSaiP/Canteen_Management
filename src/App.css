@@ -1,7 +1,13 @@
-.page-shell {
-  display: grid;
+.app-shell {
+  display: flex;
   min-height: 100vh;
   min-height: 100svh;
+  flex-direction: column;
+}
+
+.page-shell {
+  display: grid;
+  flex: 1;
   place-items: center;
   padding: 48px 24px 24px;
 }
@@ -403,18 +409,23 @@ a:focus-visible,
   text-align: center;
 }
 
+.site-footer {
+  padding: 14px 24px;
+  color: #858d81;
+  font-size: 11px;
+  text-align: center;
+}
+
 .session-loading {
   display: grid;
-  min-height: 100vh;
-  min-height: 100svh;
+  flex: 1;
   place-items: center;
   color: #647261;
   font-size: 13px;
 }
 
 .dashboard-shell {
-  min-height: 100vh;
-  min-height: 100svh;
+  flex: 1;
   background:
     radial-gradient(ellipse at 90% 4%, rgb(230 182 91 / 12%), transparent 25%),
     #f5f2e8;
