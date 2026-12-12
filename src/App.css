@@ -589,6 +589,44 @@ a:focus-visible,
   background: #fffefa;
 }
 
+.latest-item-bar {
+  display: flex;
+  min-width: 0;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 20px;
+  border: 1px solid #8e1b14;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #a61b1b, #d92d20);
+  box-shadow: 0 5px 16px rgb(166 27 27 / 22%);
+}
+
+.latest-item-label {
+  color: #ffe4df;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.latest-item-name {
+  overflow: hidden;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.latest-item-date {
+  margin-left: auto;
+  color: #fff1ed;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .expenditure-chart-heading {
   display: flex;
   min-height: 48px;
@@ -1912,6 +1950,10 @@ a:focus-visible,
 
   .expenditure-charts {
     grid-template-columns: 1fr;
+  }
+
+  .latest-item-bar {
+    grid-column: auto;
   }
 
   .item-filters {

@@ -61,7 +61,13 @@ function ExpenditureCharts({ items }) {
   const [itemLimit, setItemLimit] = useState('10')
   const [monthFilter, setMonthFilter] = useState('all')
   const [currentDate] = useState(() => new Date())
+  const today = getTodayDateInputValue()
   const currentYear = currentDate.getFullYear()
+  const latestDatedItem = items.reduce((latest, item) => {
+    const date = String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10)
+    if (!/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(date) || date > today) return latest
+    return !latest || date > latest.date ? { item, date } : latest
+  }, null)
   const selectedMonthIndex = currentYear * 12 + currentDate.getMonth() - Number(monthFilter)
   const selectedYearMonth = monthFilter === 'all'
     ? ''
@@ -219,6 +225,15 @@ function ExpenditureCharts({ items }) {
           <p className="chart-empty-state">Add items to see the monthly expenditure trend.</p>
         )}
       </article>
+      {latestDatedItem && (
+        <article className="latest-item-bar" aria-label="Latest item addition">
+          <span className="latest-item-label">Latest addition</span>
+          <strong className="latest-item-name">{latestDatedItem.item.name}</strong>
+          <time className="latest-item-date" dateTime={latestDatedItem.date}>
+            {formatAddedDate(latestDatedItem.date)}
+          </time>
+        </article>
+      )}
     </section>
   )
 }
