@@ -380,6 +380,7 @@ export function createAuthHandler({
       if (
         url.pathname.startsWith('/api/owner-data') ||
         url.pathname.startsWith('/api/items') ||
+        url.pathname.startsWith('/api/food-items') ||
         url.pathname.startsWith('/api/employees')
       ) {
         const token = verifyCookie(request, secret)
@@ -461,6 +462,78 @@ export function createAuthHandler({
           })
 
           sendJson(response, 201, item)
+          return
+        }
+
+        if (
+          url.pathname === '/api/food-items' &&
+          request.method === 'POST'
+        ) {
+          const payload = await readJson(request)
+          const name = typeof payload?.name === 'string'
+            ? payload.name.trim()
+            : ''
+          const quantity = Number(payload?.quantity)
+          const remarks = typeof payload?.remarks === 'string'
+            ? payload.remarks.trim()
+            : ''
+          const rate = Number(payload?.rate)
+          const dateAdded = payload?.dateAdded
+
+          if (
+            !payload ||
+            !name ||
+            name.length > 100 ||
+            !Number.isFinite(quantity) ||
+            !Number.isInteger(quantity) ||
+            quantity <= 0 ||
+            (payload.remarks !== undefined && typeof payload.remarks !== 'string') ||
+            remarks.length > 500 ||
+            !Number.isFinite(rate) ||
+            rate <= 0 ||
+            !isValidDateOnly(dateAdded)
+          ) {
+            sendJson(response, 400, {
+              error: 'Enter a food item name, whole-number quantity, remarks up to 500 characters, valid rate, and valid date added.',
+            })
+            return
+          }
+
+          const foodItem = await database.addFoodItem({
+            name,
+            quantity,
+            remarks,
+            rate,
+            dateAdded,
+          })
+          sendJson(response, 201, foodItem)
+          return
+        }
+
+        const foodItemPath = url.pathname.match(
+          /^\/api\/food-items\/([0-9a-f-]+)$/i
+        )
+        const foodItemId = foodItemPath?.[1] ?? (
+          url.pathname === '/api/food-items'
+            ? url.searchParams.get('id')
+            : null
+        )
+
+        if (
+          foodItemId &&
+          request.method === 'DELETE' &&
+          (url.pathname === '/api/food-items' || foodItemPath)
+        ) {
+          const removed = await database.removeFoodItem(foodItemId)
+
+          if (!removed) {
+            sendJson(response, 404, {
+              error: 'Food item was not found.',
+            })
+            return
+          }
+
+          sendJson(response, 200, { deleted: true })
           return
         }
 

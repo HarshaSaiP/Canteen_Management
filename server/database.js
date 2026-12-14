@@ -14,6 +14,19 @@ function mapItem(item) {
   }
 }
 
+function mapFoodItem(foodItem) {
+  return {
+    id: foodItem.id,
+    name: foodItem.name,
+    quantity: Number(foodItem.quantity),
+    remarks: foodItem.remarks ?? '',
+    rate: Number(foodItem.rate),
+    dateAdded: foodItem.date_added,
+    currency: foodItem.currency,
+    createdAt: foodItem.created_at,
+  }
+}
+
 function mapEmployee(employee) {
   return {
     id: employee.id,
@@ -87,10 +100,17 @@ export function createOwnerDatabase(env = process.env) {
     async getOwnerData() {
       const supabase = getClient()
 
-      const [items, employees, payments] = await Promise.all([
+      const [items, foodItems, employees, payments] = await Promise.all([
         getResult(
           supabase.from('items')
             .select('id,name,remarks,weight_kg,quantity_unit,total_rate,date_added,created_at')
+            .order('date_added', { ascending: false })
+            .order('created_at', { ascending: false })
+        ),
+
+        getResult(
+          supabase.from('food_items')
+            .select('id,name,quantity,remarks,rate,date_added,currency,created_at')
             .order('date_added', { ascending: false })
             .order('created_at', { ascending: false })
         ),
@@ -111,6 +131,7 @@ export function createOwnerDatabase(env = process.env) {
 
       return {
         items: items.map(mapItem),
+        foodItems: foodItems.map(mapFoodItem),
         employees: employees.map(mapEmployee),
         payments: payments.map(mapPayment),
       }
@@ -134,6 +155,39 @@ export function createOwnerDatabase(env = process.env) {
       )
 
       return mapItem(item)
+    },
+
+    async addFoodItem({ name, quantity, remarks, rate, dateAdded }) {
+      const supabase = getClient()
+
+      const foodItem = await getResult(
+        supabase.from('food_items').insert({
+          name,
+          quantity,
+          remarks,
+          rate,
+          date_added: dateAdded,
+          currency: 'INR',
+        }).select(
+          'id,name,quantity,remarks,rate,date_added,currency,created_at'
+        ).single()
+      )
+
+      return mapFoodItem(foodItem)
+    },
+
+    async removeFoodItem(id) {
+      const supabase = getClient()
+
+      const foodItem = await getResult(
+        supabase.from('food_items')
+          .delete()
+          .eq('id', id)
+          .select('id')
+          .maybeSingle()
+      )
+
+      return Boolean(foodItem)
     },
 
     // Remove an item entry

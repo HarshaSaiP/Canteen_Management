@@ -8,7 +8,7 @@ import { createAuthHandler } from './auth.js'
 test('owner data requires a valid session and persists item changes', async (context) => {
   const password = 'safe-test-password'
   const salt = randomBytes(16)
-  const data = { items: [], employees: [], payments: [] }
+  const data = { items: [], foodItems: [], employees: [], payments: [] }
   const sessions = new Map()
 
   const database = {
@@ -29,6 +29,23 @@ test('owner data requires a valid session and persists item changes', async (con
     async removeItem(id) {
       const found = data.items.some((item) => item.id === id)
       data.items = data.items.filter((item) => item.id !== id)
+      return found
+    },
+
+    async addFoodItem(foodItem) {
+      const savedFoodItem = {
+        id: randomUUID(),
+        currency: 'INR',
+        ...foodItem,
+        createdAt: new Date().toISOString(),
+      }
+      data.foodItems.unshift(savedFoodItem)
+      return savedFoodItem
+    },
+
+    async removeFoodItem(id) {
+      const found = data.foodItems.some((foodItem) => foodItem.id === id)
+      data.foodItems = data.foodItems.filter((foodItem) => foodItem.id !== id)
       return found
     },
 
@@ -166,6 +183,76 @@ test('owner data requires a valid session and persists item changes', async (con
   assert.equal(createdItem.rate, 120)
   assert.equal(createdItem.dateAdded, '2025-01-15')
 
+  const addFoodItem = await fetch(`${baseUrl}/api/food-items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      name: 'Vegetable biryani',
+      quantity: '25',
+      remarks: 'Served hot',
+      rate: '80',
+      dateAdded: '2026-12-14',
+    }),
+  })
+
+  assert.equal(addFoodItem.status, 201)
+  const createdFoodItem = await addFoodItem.json()
+  assert.equal(createdFoodItem.name, 'Vegetable biryani')
+  assert.equal(createdFoodItem.quantity, 25)
+  assert.equal(createdFoodItem.remarks, 'Served hot')
+  assert.equal(createdFoodItem.rate, 80)
+  assert.equal(createdFoodItem.dateAdded, '2026-12-14')
+
+  const invalidFoodItem = await fetch(`${baseUrl}/api/food-items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      name: ' ',
+      quantity: 0,
+      rate: 0,
+    }),
+  })
+
+  assert.equal(invalidFoodItem.status, 400)
+
+  const fractionalFoodItem = await fetch(`${baseUrl}/api/food-items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      name: 'Fractional quantity',
+      quantity: 2.5,
+      rate: 80,
+      dateAdded: '2026-12-14',
+    }),
+  })
+
+  assert.equal(fractionalFoodItem.status, 400)
+
+  const invalidDateFoodItem = await fetch(`${baseUrl}/api/food-items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({
+      name: 'Invalid date',
+      quantity: 2,
+      rate: 80,
+      dateAdded: '2026-02-31',
+    }),
+  })
+
+  assert.equal(invalidDateFoodItem.status, 400)
+
   const addPiecesItem = await fetch(`${baseUrl}/api/items`, {
     method: 'POST',
     headers: {
@@ -246,6 +333,7 @@ test('owner data requires a valid session and persists item changes', async (con
 
   assert.deepEqual(await ownerData.json(), {
     items: [createdPiecesItem, createdItem],
+    foodItems: [createdFoodItem],
     employees: [],
     payments: [],
   })
@@ -277,6 +365,7 @@ test('owner data requires a valid session and persists item changes', async (con
 
   assert.deepEqual(await ownerDataAfterItemRemoval.json(), {
     items: [createdItem],
+    foodItems: [createdFoodItem],
     employees: [],
     payments: [],
   })
@@ -360,6 +449,42 @@ test('owner data requires a valid session and persists item changes', async (con
 
   assert.deepEqual(await ownerDataAfterRemoval.json(), {
     items: [createdItem],
+    foodItems: [createdFoodItem],
+    employees: [],
+    payments: [],
+  })
+
+  const removeFoodItem = await fetch(
+    `${baseUrl}/api/food-items?id=${createdFoodItem.id}`,
+    {
+      method: 'DELETE',
+      headers: { Cookie: cookie },
+    },
+  )
+
+  assert.equal(removeFoodItem.status, 200)
+  assert.deepEqual(await removeFoodItem.json(), { deleted: true })
+
+  const missingFoodItemRemoval = await fetch(
+    `${baseUrl}/api/food-items?id=${createdFoodItem.id}`,
+    {
+      method: 'DELETE',
+      headers: { Cookie: cookie },
+    },
+  )
+
+  assert.equal(missingFoodItemRemoval.status, 404)
+
+  const ownerDataAfterFoodItemRemoval = await fetch(
+    `${baseUrl}/api/owner-data`,
+    {
+      headers: { Cookie: cookie },
+    },
+  )
+
+  assert.deepEqual(await ownerDataAfterFoodItemRemoval.json(), {
+    items: [createdItem],
+    foodItems: [],
     employees: [],
     payments: [],
   })

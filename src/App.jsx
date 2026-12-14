@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import shLogo from '../Logo/SH Logo.png'
 import shTitle from '../Logo/SH Title.png'
+import { groupFoodItemsForBill } from './foodItemBill.js'
 import './App.css'
 
 async function requestJson(url, options = {}) {
@@ -27,13 +28,110 @@ function getTodayDateInputValue() {
   return date.toISOString().slice(0, 10)
 }
 
+function formatDateInputValue(dateValue) {
+  const date = String(dateValue ?? '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return ''
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`
+}
+
+function parseDateInputValue(dateValue) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(dateValue ?? '').trim())
+  if (!match) return ''
+
+  const [, dayText, monthText, yearText] = match
+  const day = Number(dayText)
+  const month = Number(monthText)
+  const year = Number(yearText)
+  const date = new Date(0)
+  date.setUTCFullYear(year, month - 1, day)
+
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return ''
+  }
+
+  return `${yearText}-${monthText}-${dayText}`
+}
+
+function DateInput({ id, name, value, defaultValue, onChange, required = false }) {
+  const [uncontrolledValue, setUncontrolledValue] = useState(
+    value === undefined ? formatDateInputValue(defaultValue) : value,
+  )
+  const displayValue = value === undefined ? uncontrolledValue : value
+  const datePickerRef = useRef(null)
+  const dateTextInputRef = useRef(null)
+
+  useEffect(() => {
+    if (value !== undefined) return undefined
+
+    const form = dateTextInputRef.current?.form
+    if (!form) return undefined
+
+    function resetDateInput() {
+      setUncontrolledValue(formatDateInputValue(defaultValue))
+    }
+
+    form.addEventListener('reset', resetDateInput)
+    return () => form.removeEventListener('reset', resetDateInput)
+  }, [defaultValue, value])
+
+  function updateDisplayValue(nextValue) {
+    if (value === undefined) setUncontrolledValue(nextValue)
+    onChange?.(nextValue)
+  }
+
+  return (
+    <span className="date-input-control">
+      <input
+        className="date-input-text"
+        id={id}
+        inputMode="numeric"
+        maxLength="10"
+        name={name}
+        onChange={(event) => updateDisplayValue(event.target.value)}
+        pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
+        placeholder="dd/mm/yyyy"
+        ref={dateTextInputRef}
+        required={required}
+        type="text"
+        value={displayValue}
+      />
+      <button
+        aria-label="Open date picker"
+        className="date-picker-button"
+        onClick={() => {
+          const datePicker = datePickerRef.current
+          if (typeof datePicker?.showPicker === 'function') {
+            datePicker.showPicker()
+          } else {
+            datePicker?.click()
+          }
+        }}
+        type="button"
+      >
+        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+          <rect height="16" rx="2" stroke="currentColor" strokeWidth="1.7" width="18" x="3" y="5" />
+          <path d="M7 3v4m10-4v4M3 9h18m-14 4h3m-3 4h3m4-4h3" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
+        </svg>
+      </button>
+      <input
+        aria-hidden="true"
+        className="date-picker-native"
+        onChange={(event) => updateDisplayValue(formatDateInputValue(event.target.value))}
+        ref={datePickerRef}
+        tabIndex="-1"
+        type="date"
+        value={parseDateInputValue(displayValue)}
+      />
+    </span>
+  )
+}
+
 function formatAddedDate(dateValue) {
-  const date = new Date(`${dateValue.slice(0, 10)}T00:00:00`)
-  return new Intl.DateTimeFormat(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
+  return formatDateInputValue(dateValue)
 }
 
 function formatCurrency(amount) {
@@ -238,20 +336,37 @@ function ExpenditureCharts({ items }) {
   )
 }
 
-async function downloadPdfReport({ title, fileName, headers, rows, totalLabel }) {
+async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, logo }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
   ])
   const document = new jsPDF()
-  document.setFontSize(18)
-  document.setTextColor(41, 58, 47)
-  document.text('Sri Harsha Ruchiram', 14, 20)
-  document.setFontSize(11)
-  document.setTextColor(100, 114, 97)
-  document.text(title, 14, 28)
+  let tableStartY = 34
+  if (logo) {
+    const logoImage = new Image()
+    logoImage.src = logo
+    await logoImage.decode()
+    document.addImage(logoImage, 'PNG', 14, 9, 24, 14)
+    document.setFontSize(18)
+    document.setTextColor(41, 58, 47)
+    document.text('Sri Harsha Ruchiram', 43, 16)
+    document.setFontSize(11)
+    document.setTextColor(100, 114, 97)
+    document.text(title, 43, 24)
+    document.setFontSize(10)
+    document.text(`Date: ${formatAddedDate(getTodayDateInputValue())}`, 196, 16, { align: 'right' })
+    tableStartY = 36
+  } else {
+    document.setFontSize(18)
+    document.setTextColor(41, 58, 47)
+    document.text('Sri Harsha Ruchiram', 14, 20)
+    document.setFontSize(11)
+    document.setTextColor(100, 114, 97)
+    document.text(title, 14, 28)
+  }
   autoTable(document, {
-    startY: 34,
+    startY: tableStartY,
     head: [headers],
     body: rows,
     headStyles: { fillColor: [40, 82, 58] },
@@ -417,22 +532,33 @@ function LoginPage({ onLogin }) {
 function OwnerDashboard({ onSignOut }) {
   const [activeOption, setActiveOption] = useState('')
   const [items, setItems] = useState([])
+  const [foodItems, setFoodItems] = useState([])
   const [employees, setEmployees] = useState([])
   const [payments, setPayments] = useState([])
   const [itemName, setItemName] = useState('')
   const [itemQuantityUnit, setItemQuantityUnit] = useState('kg')
+  const [foodItemName, setFoodItemName] = useState('')
+  const [foodItemRate, setFoodItemRate] = useState('')
   const [showItemNameSuggestions, setShowItemNameSuggestions] = useState(false)
   const [itemSearch, setItemSearch] = useState('')
+  const [foodItemSearch, setFoodItemSearch] = useState('')
   const [expandedItemName, setExpandedItemName] = useState('')
+  const [expandedFoodItemName, setExpandedFoodItemName] = useState('')
   const [expandedEmployeeId, setExpandedEmployeeId] = useState('')
   const [selectedItem, setSelectedItem] = useState('')
+  const [selectedFoodItem, setSelectedFoodItem] = useState('')
   const [dateFilterStart, setDateFilterStart] = useState('')
   const [dateFilterEnd, setDateFilterEnd] = useState('')
+  const [foodDateFilterStart, setFoodDateFilterStart] = useState('')
+  const [foodDateFilterEnd, setFoodDateFilterEnd] = useState('')
   const [isDownloadingItemsPdf, setIsDownloadingItemsPdf] = useState(false)
+  const [isDownloadingFoodItemsBill, setIsDownloadingFoodItemsBill] = useState(false)
   const [pendingItem, setPendingItem] = useState(null)
   const [isSavingItem, setIsSavingItem] = useState(false)
   const [pendingItemRemoval, setPendingItemRemoval] = useState(null)
   const [isRemovingItem, setIsRemovingItem] = useState(false)
+  const [pendingFoodItemRemoval, setPendingFoodItemRemoval] = useState(null)
+  const [isRemovingFoodItem, setIsRemovingFoodItem] = useState(false)
   const [pendingEmployeeRemoval, setPendingEmployeeRemoval] = useState(null)
   const [isRemovingEmployee, setIsRemovingEmployee] = useState(false)
   const [error, setError] = useState('')
@@ -440,6 +566,7 @@ function OwnerDashboard({ onSignOut }) {
   const addItemFormRef = useRef(null)
   const itemConfirmationDialogRef = useRef(null)
   const itemRemovalDialogRef = useRef(null)
+  const foodItemRemovalDialogRef = useRef(null)
   const employeeRemovalDialogRef = useRef(null)
 
   const itemNames = [...new Map(items.map((item) => [item.name.toLocaleLowerCase(), item.name])).values()]
@@ -453,9 +580,15 @@ function OwnerDashboard({ onSignOut }) {
   const existingItem = exactItemMatch
     ? items.find((item) => item.name.toLocaleLowerCase() === exactItemMatch.toLocaleLowerCase())
     : null
+  const foodItemNames = [...new Map(foodItems.map((item) => [item.name.toLocaleLowerCase(), item.name])).values()]
+    .sort((left, right) => left.localeCompare(right))
   const normalizedItemSearch = itemSearch.trim().toLocaleLowerCase()
+  const dateFilterStartIso = parseDateInputValue(dateFilterStart)
+  const dateFilterEndIso = parseDateInputValue(dateFilterEnd)
   const isDateRangeInvalid = Boolean(
-    dateFilterStart && dateFilterEnd && dateFilterStart > dateFilterEnd,
+    (dateFilterStart && !dateFilterStartIso) ||
+    (dateFilterEnd && !dateFilterEndIso) ||
+    (dateFilterStartIso && dateFilterEndIso && dateFilterStartIso > dateFilterEndIso),
   )
   const filteredItems = items.filter((item) => {
     const itemDate = String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10)
@@ -463,8 +596,8 @@ function OwnerDashboard({ onSignOut }) {
     const matchesSelectedItem = !selectedItem
       || item.name.toLocaleLowerCase() === selectedItem.toLocaleLowerCase()
     const matchesDate = !isDateRangeInvalid
-      && (!dateFilterStart || itemDate >= dateFilterStart)
-      && (!dateFilterEnd || itemDate <= dateFilterEnd)
+      && (!dateFilterStartIso || itemDate >= dateFilterStartIso)
+      && (!dateFilterEndIso || itemDate <= dateFilterEndIso)
 
     return matchesSearch && matchesSelectedItem && matchesDate
   })
@@ -488,6 +621,47 @@ function OwnerDashboard({ onSignOut }) {
     }
     return groups
   }, new Map()).values()]
+  const normalizedFoodItemSearch = foodItemSearch.trim().toLocaleLowerCase()
+  const foodDateFilterStartIso = parseDateInputValue(foodDateFilterStart)
+  const foodDateFilterEndIso = parseDateInputValue(foodDateFilterEnd)
+  const isFoodDateRangeInvalid = Boolean(
+    (foodDateFilterStart && !foodDateFilterStartIso) ||
+    (foodDateFilterEnd && !foodDateFilterEndIso) ||
+    (foodDateFilterStartIso && foodDateFilterEndIso && foodDateFilterStartIso > foodDateFilterEndIso),
+  )
+  const filteredFoodItems = foodItems.filter((item) => {
+    const itemDate = String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10)
+    const matchesSearch = item.name.toLocaleLowerCase().includes(normalizedFoodItemSearch)
+    const matchesSelectedFoodItem = !selectedFoodItem
+      || item.name.toLocaleLowerCase() === selectedFoodItem.toLocaleLowerCase()
+    const matchesDate = !isFoodDateRangeInvalid
+      && (!foodDateFilterStartIso || itemDate >= foodDateFilterStartIso)
+      && (!foodDateFilterEndIso || itemDate <= foodDateFilterEndIso)
+
+    return matchesSearch && matchesSelectedFoodItem && matchesDate
+  })
+  const filteredFoodItemsTotal = filteredFoodItems.reduce(
+    (total, item) => total + item.rate * item.quantity,
+    0,
+  )
+  const groupedFoodItems = [...filteredFoodItems.reduce((groups, item) => {
+    const key = item.name.toLocaleLowerCase()
+    const existingGroup = groups.get(key)
+    if (existingGroup) {
+      existingGroup.quantity += item.quantity
+      existingGroup.rate += item.rate * item.quantity
+      existingGroup.additions.push(item)
+    } else {
+      groups.set(key, {
+        key,
+        name: item.name,
+        quantity: item.quantity,
+        rate: item.rate * item.quantity,
+        additions: [item],
+      })
+    }
+    return groups
+  }, new Map()).values()]
 
   useEffect(() => {
     const dialog = itemConfirmationDialogRef.current
@@ -502,6 +676,13 @@ function OwnerDashboard({ onSignOut }) {
     if (pendingItemRemoval && !dialog.open) dialog.showModal()
     if (!pendingItemRemoval && dialog.open) dialog.close()
   }, [pendingItemRemoval])
+
+  useEffect(() => {
+    const dialog = foodItemRemovalDialogRef.current
+    if (!dialog) return
+    if (pendingFoodItemRemoval && !dialog.open) dialog.showModal()
+    if (!pendingFoodItemRemoval && dialog.open) dialog.close()
+  }, [pendingFoodItemRemoval])
 
   useEffect(() => {
     const dialog = employeeRemovalDialogRef.current
@@ -540,6 +721,39 @@ function OwnerDashboard({ onSignOut }) {
     }
   }
 
+  async function downloadFoodItemsBill() {
+    setError('')
+    setIsDownloadingFoodItemsBill(true)
+    try {
+      const sortedFoodItems = [...filteredFoodItems].sort((left, right) => {
+        const leftDate = String(left.dateAdded ?? left.createdAt ?? '').slice(0, 10)
+        const rightDate = String(right.dateAdded ?? right.createdAt ?? '').slice(0, 10)
+        return rightDate.localeCompare(leftDate)
+      })
+      const billItems = groupFoodItemsForBill(sortedFoodItems)
+      const pdfCurrencyFormatter = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
+      await downloadPdfReport({
+        title: 'Food Items Bill',
+        fileName: 'sri-harsha-ruchiram-food-items-bill.pdf',
+        logo: shLogo,
+        headers: ['S.No.', 'Food item name', 'Quantity', 'Rate per item', 'Total rate'],
+        rows: billItems.map((item, index) => [
+          String(index + 1),
+          item.name,
+          String(item.quantity),
+          `INR ${pdfCurrencyFormatter.format(item.rate)}`,
+          `INR ${pdfCurrencyFormatter.format(item.totalRate)}`,
+        ]),
+        totalLabel: `Total amount: INR ${pdfCurrencyFormatter.format(filteredFoodItemsTotal)}`,
+      })
+    } catch (downloadError) {
+      const message = downloadError instanceof Error ? downloadError.message : 'An unexpected error occurred.'
+      setError(`Could not download the food items bill: ${message}`)
+    } finally {
+      setIsDownloadingFoodItemsBill(false)
+    }
+  }
+
   const handleRequestError = useCallback((requestError) => {
     if (requestError.status === 401) {
       void onSignOut()
@@ -554,6 +768,7 @@ function OwnerDashboard({ onSignOut }) {
       .then((data) => {
         if (active) {
           setItems(data.items)
+          setFoodItems(data.foodItems)
           setEmployees(data.employees)
           setPayments(data.payments)
         }
@@ -573,13 +788,19 @@ function OwnerDashboard({ onSignOut }) {
     event.preventDefault()
     setError('')
     const formData = new FormData(event.currentTarget)
+    const dateAdded = parseDateInputValue(String(formData.get('dateAdded') ?? ''))
+    if (!dateAdded) {
+      setError('Enter a valid date in DD/MM/YYYY format.')
+      return
+    }
+
     setPendingItem({
       name: String(formData.get('name') ?? '').trim(),
       remarks: String(formData.get('remarks') ?? '').trim(),
       quantity: String(formData.get('quantity') ?? ''),
       quantityUnit: String(formData.get('quantityUnit') ?? ''),
       rate: String(formData.get('rate') ?? ''),
-      dateAdded: String(formData.get('dateAdded') ?? ''),
+      dateAdded,
     })
   }
 
@@ -637,18 +858,55 @@ function OwnerDashboard({ onSignOut }) {
     }
   }
 
+  async function addFoodItem(event) {
+    event.preventDefault()
+    setError('')
+    const form = event.currentTarget
+    const formData = new FormData(form)
+    const dateAdded = parseDateInputValue(String(formData.get('dateAdded') ?? ''))
+    if (!dateAdded) {
+      setError('Enter a valid date in DD/MM/YYYY format.')
+      return
+    }
+
+    try {
+      const foodItem = await requestJson('/api/food-items', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: foodItemName,
+          quantity: formData.get('quantity'),
+          remarks: formData.get('remarks'),
+          rate: foodItemRate,
+          dateAdded,
+        }),
+      })
+      setFoodItems((currentFoodItems) => [foodItem, ...currentFoodItems])
+      form.reset()
+      setFoodItemName('')
+      setFoodItemRate('')
+    } catch (requestError) {
+      handleRequestError(requestError)
+    }
+  }
+
   async function addEmployeePayment(event) {
     event.preventDefault()
     setError('')
     const form = event.currentTarget
     const formData = new FormData(form)
     const employeeId = formData.get('employeeId')
+    const paidOn = parseDateInputValue(String(formData.get('paidOn') ?? ''))
+    if (!paidOn) {
+      setError('Enter a valid payment date in DD/MM/YYYY format.')
+      return
+    }
+
     try {
       const payment = await requestJson(`/api/employees/${employeeId}/payments`, {
         method: 'POST',
         body: JSON.stringify({
           amount: formData.get('amount'),
-          paidOn: formData.get('paidOn'),
+          paidOn,
           remarks: formData.get('remarks') ?? '',
         }),
       })
@@ -714,6 +972,33 @@ function OwnerDashboard({ onSignOut }) {
     }
   }
 
+  function requestFoodItemRemoval(foodItem) {
+    setError('')
+    setPendingFoodItemRemoval(foodItem)
+  }
+
+  function cancelFoodItemRemoval() {
+    if (isRemovingFoodItem) return
+    setPendingFoodItemRemoval(null)
+  }
+
+  async function confirmFoodItemRemoval() {
+    if (!pendingFoodItemRemoval) return
+    const foodItemId = pendingFoodItemRemoval.id
+    setError('')
+    setIsRemovingFoodItem(true)
+    try {
+      await requestJson(`/api/food-items?id=${encodeURIComponent(foodItemId)}`, { method: 'DELETE' })
+      setFoodItems((currentFoodItems) => currentFoodItems.filter((foodItem) => foodItem.id !== foodItemId))
+      setPendingFoodItemRemoval(null)
+    } catch (requestError) {
+      handleRequestError(requestError)
+      setPendingFoodItemRemoval(null)
+    } finally {
+      setIsRemovingFoodItem(false)
+    }
+  }
+
   return (
     <main className="dashboard-shell">
       <header className="dashboard-header">
@@ -745,6 +1030,16 @@ function OwnerDashboard({ onSignOut }) {
             <span className="option-description">Add a product to your catalog.</span>
           </button>
           <button
+            aria-pressed={activeOption === 'food'}
+            className={`option-card food-menu-option ${activeOption === 'food' ? 'is-selected' : ''}`}
+            onClick={() => { setActiveOption('food'); setError('') }}
+            type="button"
+          >
+            <span className="option-icon food-icon" aria-hidden="true">＋</span>
+            <span className="option-title">Add food item</span>
+            <span className="option-description">Add food items and their prices.</span>
+          </button>
+          <button
             aria-pressed={activeOption === 'employees'}
             className={`option-card ${activeOption === 'employees' ? 'is-selected' : ''}`}
             onClick={() => { setActiveOption('employees'); setError('') }}
@@ -763,6 +1058,16 @@ function OwnerDashboard({ onSignOut }) {
             <span className="option-icon list-icon" aria-hidden="true">▤</span>
             <span className="option-title">View your items</span>
             <span className="option-description">{items.length} {items.length === 1 ? 'item' : 'items'} in your catalog.</span>
+          </button>
+          <button
+            aria-pressed={activeOption === 'food-items'}
+            className={`option-card view-food-option ${activeOption === 'food-items' ? 'is-selected' : ''}`}
+            onClick={() => { setActiveOption('food-items'); setError('') }}
+            type="button"
+          >
+            <span className="option-icon list-icon" aria-hidden="true">▤</span>
+            <span className="option-title">View food items</span>
+            <span className="option-description">{foodItems.length} {foodItems.length === 1 ? 'food item' : 'food items'} in your catalog.</span>
           </button>
         </div>
 
@@ -863,10 +1168,224 @@ function OwnerDashboard({ onSignOut }) {
                   </label>
                   <label>
                     Date added
-                    <input defaultValue={getTodayDateInputValue()} name="dateAdded" required type="date" />
+                    <DateInput defaultValue={getTodayDateInputValue()} name="dateAdded" required />
                   </label>
                   <button className="submit-button" type="submit">Save item <span aria-hidden="true">→</span></button>
                 </form>
+              </div>
+            )}
+
+            {activeOption === 'food' && (
+              <div className="workspace-panel food-catalog-panel">
+                <div className="workspace-heading">
+                  <p className="eyebrow">FOOD CATALOG</p>
+                  <h2>Add food item</h2>
+                  <p>Enter the food item details for your menu.</p>
+                </div>
+                <form className="workspace-form food-item-form" onSubmit={addFoodItem}>
+                  <label>
+                    Food item name
+                    <input
+                      autoComplete="off"
+                      maxLength="100"
+                      name="name"
+                      onChange={(event) => {
+                        const nextName = event.target.value
+                        setFoodItemName(nextName)
+                        const matchingFoodItem = foodItems.find(
+                          (foodItem) => foodItem.name.toLocaleLowerCase() === nextName.trim().toLocaleLowerCase(),
+                        )
+                        setFoodItemRate(matchingFoodItem ? String(matchingFoodItem.rate) : '')
+                      }}
+                      placeholder="e.g. Vegetable biryani"
+                      required
+                      value={foodItemName}
+                    />
+                  </label>
+                  <label className="food-quantity-field" htmlFor="food-item-quantity">
+                    Quantity
+                    <input id="food-item-quantity" min="1" name="quantity" placeholder="e.g. 25" required step="1" type="number" />
+                  </label>
+                  <label>
+                    Rate per quantity (INR)
+                    <input
+                      min="0.01"
+                      name="rate"
+                      onChange={(event) => setFoodItemRate(event.target.value)}
+                      placeholder="e.g. 80"
+                      required
+                      step="0.01"
+                      type="number"
+                      value={foodItemRate}
+                    />
+                  </label>
+                  <label>
+                    Date added
+                    <DateInput defaultValue={getTodayDateInputValue()} name="dateAdded" required />
+                  </label>
+                  <label className="food-item-remarks">
+                    Remarks
+                    <textarea maxLength="500" name="remarks" placeholder="Optional notes about this food item" rows="3" />
+                  </label>
+                  <button className="submit-button" type="submit">Add food item <span aria-hidden="true">→</span></button>
+                </form>
+              </div>
+            )}
+
+            {activeOption === 'food-items' && (
+              <div className="workspace-panel item-catalog-panel">
+                <div className="workspace-heading">
+                  <p className="eyebrow">FOOD CATALOG</p>
+                  <h2>Your food items</h2>
+                  <p>{foodItems.length} {foodItems.length === 1 ? 'food item' : 'food items'} in your catalog.</p>
+                </div>
+                <div className="item-filters">
+                  <label className="item-filter-control" htmlFor="food-item-search">
+                    Search food items
+                    <input
+                      id="food-item-search"
+                      onChange={(event) => setFoodItemSearch(event.target.value)}
+                      placeholder="Search by food item name"
+                      type="search"
+                      value={foodItemSearch}
+                    />
+                  </label>
+                  <div className="item-filter-control">
+                    <label htmlFor="food-item-name-filter">Filter by food item</label>
+                    <select
+                      id="food-item-name-filter"
+                      onChange={(event) => setSelectedFoodItem(event.target.value)}
+                      value={selectedFoodItem}
+                    >
+                      <option value="">All food items</option>
+                      {foodItemNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  </div>
+                  <div aria-label="Filter food items by date" className="item-filter-control item-date-range-control" role="group">
+                    <div className="item-date-filter">
+                      <label className="item-date-input" htmlFor="food-date-start">
+                        Start date
+                        <DateInput
+                          id="food-date-start"
+                          name="food-date-start"
+                          onChange={(event) => setFoodDateFilterStart(event.target.value)}
+                          value={foodDateFilterStart}
+                        />
+                      </label>
+                      <label className="item-date-input" htmlFor="food-date-end">
+                        End date
+                        <DateInput
+                          id="food-date-end"
+                          name="food-date-end"
+                          onChange={(event) => setFoodDateFilterEnd(event.target.value)}
+                          value={foodDateFilterEnd}
+                        />
+                      </label>
+                      <button
+                        aria-label="Reset food item date filters"
+                        className="item-date-reset"
+                        onClick={() => {
+                          setFoodDateFilterStart('')
+                          setFoodDateFilterEnd('')
+                        }}
+                        type="button"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                {isFoodDateRangeInvalid && (
+                  <p className="dashboard-error" role="alert">Enter valid dates in DD/MM/YYYY format and ensure the end date is on or after the start date.</p>
+                )}
+                <p aria-live="polite" className="item-result-count">
+                  Showing {groupedFoodItems.length} of {foodItemNames.length} {foodItemNames.length === 1 ? 'food item' : 'food items'}
+                  {' '}({filteredFoodItems.length} {filteredFoodItems.length === 1 ? 'entry' : 'entries'})
+                </p>
+                <div className="item-list-summary">
+                  <p className="item-total-amount">
+                    <span>Total amount</span>
+                    <strong>{formatCurrency(filteredFoodItemsTotal)}</strong>
+                  </p>
+                  <button
+                    className="submit-button report-download-button"
+                    disabled={filteredFoodItems.length === 0 || isFoodDateRangeInvalid || isDownloadingFoodItemsBill}
+                    onClick={downloadFoodItemsBill}
+                    type="button"
+                  >
+                    {isDownloadingFoodItemsBill ? 'Preparing bill…' : 'Download bill'}
+                    {!isDownloadingFoodItemsBill && <span aria-hidden="true">↓</span>}
+                  </button>
+                </div>
+                <ul className="record-list item-list">
+                  {groupedFoodItems.map((group) => {
+                    const isExpanded = expandedFoodItemName === group.key
+                    const detailsId = `food-item-additions-${encodeURIComponent(group.key)}`
+                    return (
+                      <li className="item-group" key={group.key}>
+                        <button
+                          aria-controls={detailsId}
+                          aria-expanded={isExpanded}
+                          className="item-group-toggle"
+                          onClick={() => setExpandedFoodItemName(isExpanded ? '' : group.key)}
+                          type="button"
+                        >
+                          <span className="item-record-icon" aria-hidden="true">◈</span>
+                          <span className="record-details">
+                            <strong>{group.name}</strong>
+                            <span className="item-group-totals">
+                              <span className="item-group-total item-group-price">
+                                <small>Total rate</small>
+                                <strong>{formatCurrency(group.rate)}</strong>
+                              </span>
+                              <span className="item-group-total item-group-quantity">
+                                <small>Total quantity</small>
+                                <strong>{group.quantity}</strong>
+                              </span>
+                            </span>
+                          </span>
+                          <span aria-hidden="true" className="item-group-chevron">{isExpanded ? '−' : '+'}</span>
+                        </button>
+                        <ul className="item-additions" hidden={!isExpanded} id={detailsId}>
+                          {group.additions.map((addition) => (
+                            <li key={addition.id}>
+                              <span className="addition-detail addition-date">
+                                <small>Date added</small>
+                                <strong>{formatAddedDate(addition.dateAdded ?? addition.createdAt)}</strong>
+                                {addition.remarks && (
+                                  <span className="addition-remarks">{addition.remarks}</span>
+                                )}
+                              </span>
+                              <span className="addition-detail addition-price">
+                                <small>Rate per quantity</small>
+                                <strong>{formatCurrency(addition.rate)}</strong>
+                                <small className="addition-price-per-unit">
+                                  Total rate: {formatCurrency(addition.rate * addition.quantity)}
+                                </small>
+                              </span>
+                              <span className="addition-detail addition-quantity">
+                                <small>Quantity</small>
+                                <strong>{addition.quantity}</strong>
+                              </span>
+                              <button
+                                aria-label={`Delete ${group.name} entry from ${formatAddedDate(addition.dateAdded ?? addition.createdAt)}`}
+                                className="item-removal-button"
+                                onClick={() => requestFoodItemRemoval(addition)}
+                                type="button"
+                              >
+                                Delete
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    )
+                  })}
+                  {foodItems.length === 0 && <li className="empty-state">No food items yet. Choose “Add food item” to create your first entry.</li>}
+                  {foodItems.length > 0 && filteredFoodItems.length === 0 && (
+                    <li className="empty-state">No food items match your search and filters.</li>
+                  )}
+                </ul>
               </div>
             )}
 
@@ -970,7 +1489,7 @@ function OwnerDashboard({ onSignOut }) {
                       </label>
                       <label>
                         Payment date
-                        <input defaultValue={getTodayDateInputValue()} name="paidOn" required type="date" />
+                        <DateInput defaultValue={getTodayDateInputValue()} name="paidOn" required />
                       </label>
                       <label htmlFor="payment-remarks">
                         Remarks
@@ -1043,19 +1562,19 @@ function OwnerDashboard({ onSignOut }) {
                     <div className="item-date-filter">
                       <label className="item-date-input" htmlFor="item-date-start">
                         Start date
-                        <input
+                        <DateInput
                           id="item-date-start"
+                          name="item-date-start"
                           onChange={(event) => setDateFilterStart(event.target.value)}
-                          type="date"
                           value={dateFilterStart}
                         />
                       </label>
                       <label className="item-date-input" htmlFor="item-date-end">
                         End date
-                        <input
+                        <DateInput
                           id="item-date-end"
+                          name="item-date-end"
                           onChange={(event) => setDateFilterEnd(event.target.value)}
-                          type="date"
                           value={dateFilterEnd}
                         />
                       </label>
@@ -1074,7 +1593,7 @@ function OwnerDashboard({ onSignOut }) {
                   </div>
                 </div>
                 {isDateRangeInvalid && (
-                  <p className="dashboard-error" role="alert">The end date must be on or after the start date.</p>
+                  <p className="dashboard-error" role="alert">Enter valid dates in DD/MM/YYYY format and ensure the end date is on or after the start date.</p>
                 )}
                 <p aria-live="polite" className="item-result-count">
                   Showing {groupedItems.length} of {itemNames.length} {itemNames.length === 1 ? 'product' : 'products'}
@@ -1212,6 +1731,54 @@ function OwnerDashboard({ onSignOut }) {
                 type="button"
               >
                 {isRemovingItem ? 'Deleting…' : 'Delete item'}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
+      <dialog
+        aria-describedby="food-item-removal-description"
+        aria-labelledby="food-item-removal-title"
+        className="item-confirmation-dialog item-removal-dialog"
+        onCancel={(event) => {
+          event.preventDefault()
+          cancelFoodItemRemoval()
+        }}
+        ref={foodItemRemovalDialogRef}
+      >
+        {pendingFoodItemRemoval && (
+          <div className="item-confirmation-content">
+            <p className="eyebrow">FOOD CATALOG</p>
+            <h2 id="food-item-removal-title">Delete this food item entry?</h2>
+            <p className="item-confirmation-description" id="food-item-removal-description">
+              This will permanently delete this food item entry. This action cannot be undone.
+            </p>
+            <div className="item-removal-summary">
+              <span>Food item</span>
+              <strong>{pendingFoodItemRemoval.name}</strong>
+              <small>
+                {formatAddedDate(pendingFoodItemRemoval.dateAdded ?? pendingFoodItemRemoval.createdAt)}
+                {' · '}{pendingFoodItemRemoval.quantity}
+                {' · '}{formatCurrency(pendingFoodItemRemoval.rate * pendingFoodItemRemoval.quantity)}
+              </small>
+            </div>
+            <div className="item-confirmation-actions">
+              <button
+                autoFocus
+                className="confirmation-cancel-button"
+                disabled={isRemovingFoodItem}
+                onClick={cancelFoodItemRemoval}
+                type="button"
+              >
+                Keep item
+              </button>
+              <button
+                className="item-removal-confirm-button"
+                disabled={isRemovingFoodItem}
+                onClick={confirmFoodItemRemoval}
+                type="button"
+              >
+                {isRemovingFoodItem ? 'Deleting…' : 'Delete food item'}
               </button>
             </div>
           </div>
