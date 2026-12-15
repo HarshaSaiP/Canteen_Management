@@ -336,14 +336,41 @@ function ExpenditureCharts({ items }) {
   )
 }
 
-async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, logo }) {
+async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, logo, invoice }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
   ])
   const document = new jsPDF()
   let tableStartY = 34
-  if (logo) {
+  if (invoice) {
+    const logoImage = new Image()
+    logoImage.src = logo
+    await logoImage.decode()
+    document.addImage(logoImage, 'PNG', 14, 9, 24, 14)
+    document.setFontSize(17)
+    document.setTextColor(41, 58, 47)
+    document.text('Sri Harsha Ruchiram', 43, 16)
+    document.setFontSize(10)
+    document.setTextColor(100, 114, 97)
+    document.text('Food items', 43, 23)
+    document.setFontSize(18)
+    document.setTextColor(41, 58, 47)
+    document.text('INVOICE', 196, 15, { align: 'right' })
+    document.setFontSize(9)
+    document.setTextColor(70, 78, 70)
+    document.text(`Invoice no: ${invoice.number}`, 196, 22, { align: 'right' })
+    document.text(`Issue date: ${invoice.date}`, 196, 28, { align: 'right' })
+    document.setDrawColor(208, 216, 205)
+    document.line(14, 35, 196, 35)
+    document.setFontSize(9)
+    document.setTextColor(100, 114, 97)
+    document.text('BILLING PERIOD', 14, 44)
+    document.setFontSize(10)
+    document.setTextColor(41, 58, 47)
+    document.text(invoice.period, 14, 50)
+    tableStartY = 58
+  } else if (logo) {
     const logoImage = new Image()
     logoImage.src = logo
     await logoImage.decode()
@@ -374,7 +401,22 @@ async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, l
     styles: { fontSize: 10, cellPadding: 3 },
     margin: { left: 14, right: 14 },
   })
-  if (totalLabel) {
+  if (invoice && totalLabel) {
+    let totalY = document.lastAutoTable.finalY + 10
+    if (totalY > document.internal.pageSize.getHeight() - 20) {
+      document.addPage()
+      totalY = 20
+    }
+    document.setFont('helvetica', 'bold')
+    document.setFontSize(11)
+    const totalBoxWidth = Math.max(80, document.getTextWidth(totalLabel) + 60)
+    document.setFillColor(239, 244, 236)
+    document.setDrawColor(208, 216, 205)
+    document.roundedRect(196 - totalBoxWidth, totalY - 7, totalBoxWidth, 16, 2, 2, 'FD')
+    document.setTextColor(41, 58, 47)
+    document.text('TOTAL AMOUNT', 201 - totalBoxWidth, totalY + 3)
+    document.text(totalLabel, 191, totalY + 3, { align: 'right' })
+  } else if (totalLabel) {
     let totalY = document.lastAutoTable.finalY + 10
     if (totalY > document.internal.pageSize.getHeight() - 14) {
       document.addPage()
@@ -732,11 +774,24 @@ function OwnerDashboard({ onSignOut }) {
       })
       const billItems = groupFoodItemsForBill(sortedFoodItems)
       const pdfCurrencyFormatter = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
+      const invoiceDate = new Date()
+      const invoiceNumber = `SHR-${invoiceDate.toISOString().replace(/[-:TZ.]/g, '').slice(0, 17)}`
+      const itemDates = sortedFoodItems
+        .map((item) => String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10))
+        .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+        .sort()
+      const firstDate = itemDates[0]
+      const lastDate = itemDates[itemDates.length - 1]
+      const invoicePeriod = firstDate
+        ? firstDate === lastDate
+          ? formatAddedDate(firstDate)
+          : `${formatAddedDate(firstDate)} - ${formatAddedDate(lastDate)}`
+        : 'Not specified'
       await downloadPdfReport({
-        title: 'Food Items Bill',
-        fileName: 'sri-harsha-ruchiram-food-items-bill.pdf',
+        title: 'Invoice',
+        fileName: `sri-harsha-ruchiram-invoice-${invoiceNumber}.pdf`,
         logo: shLogo,
-        headers: ['S.No.', 'Food item name', 'Quantity', 'Rate per item', 'Total rate'],
+        headers: ['S.No.', 'Description', 'Quantity', 'Unit price', 'Amount'],
         rows: billItems.map((item, index) => [
           String(index + 1),
           item.name,
@@ -744,7 +799,12 @@ function OwnerDashboard({ onSignOut }) {
           `INR ${pdfCurrencyFormatter.format(item.rate)}`,
           `INR ${pdfCurrencyFormatter.format(item.totalRate)}`,
         ]),
-        totalLabel: `Total amount: INR ${pdfCurrencyFormatter.format(filteredFoodItemsTotal)}`,
+        totalLabel: `INR ${pdfCurrencyFormatter.format(filteredFoodItemsTotal)}`,
+        invoice: {
+          number: invoiceNumber,
+          date: formatAddedDate(invoiceDate.toISOString()),
+          period: invoicePeriod,
+        },
       })
     } catch (downloadError) {
       const message = downloadError instanceof Error ? downloadError.message : 'An unexpected error occurred.'
