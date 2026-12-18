@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import shLogo from '../Logo/SH Logo.png'
 import shTitle from '../Logo/SH Title.png'
-import { groupFoodItemsForBill } from './foodItemBill.js'
+import {
+  amountInIndianWords,
+  calculateFoodItemBill,
+  formatFoodInvoiceNumber,
+  groupFoodItemsForBill,
+} from './foodItemBill.js'
 import './App.css'
 
 async function requestJson(url, options = {}) {
@@ -430,6 +435,168 @@ async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, l
   document.save(fileName)
 }
 
+async function downloadFoodInvoicePdf({ fileName, billNumber, date, items, totals, amountWords }) {
+  const { jsPDF } = await import('jspdf')
+  const document = new jsPDF()
+  const pageWidth = document.internal.pageSize.getWidth()
+  const pageHeight = document.internal.pageSize.getHeight()
+  const left = 9
+  const right = pageWidth - left
+  const blue = [27, 57, 128]
+  const columns = [left, 32, 102, 134, 164, right]
+  const tableTop = 45
+  const headerHeight = 9
+  const rowHeight = 8.5
+  const rowsPerPage = 13
+  const currency = new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  const pageCount = Math.max(1, Math.ceil(items.length / rowsPerPage))
+
+  function setBlueText(size) {
+    document.setTextColor(...blue)
+    document.setFont('times', 'bold')
+    document.setFontSize(size)
+  }
+
+  function drawPageHeader(pageIndex) {
+    document.setDrawColor(...blue)
+    document.setLineWidth(0.7)
+    document.rect(left, 4, right - left, pageHeight - 8)
+
+    setBlueText(10)
+    document.text('GSTIN: 36HDQPS9489R1ZN', left + 3, 11)
+    document.text('Cell: 9848432638', right - 3, 11, { align: 'right' })
+    setBlueText(20)
+    document.text('SRI HARSHA RUCHIRAM', pageWidth / 2, 25, { align: 'center' })
+    setBlueText(11)
+    document.text(
+      'Survey No.300 Malkapur (V) Choutuppal (M) Yadadri Bhuvanagiri (Dt) Telangana 508252.',
+      pageWidth / 2,
+      32,
+      { align: 'center' },
+    )
+    setBlueText(10)
+    document.text(`Bill No.: ${billNumber}`, left + 3, 40)
+    document.text(`Date: ${date}`, right - 3, 40, { align: 'right' })
+    if (pageIndex > 0) {
+      setBlueText(8)
+      document.text('Continued', pageWidth / 2, 40, { align: 'center' })
+    }
+  }
+
+  function drawTableHeader() {
+    document.setDrawColor(...blue)
+    document.setLineWidth(0.55)
+    document.rect(left, tableTop, right - left, headerHeight)
+    for (const x of columns.slice(1, -1)) {
+      document.line(x, tableTop, x, tableTop + headerHeight)
+    }
+    setBlueText(11)
+    document.text('S.No.', (columns[0] + columns[1]) / 2, tableTop + 6, { align: 'center' })
+    document.text('Item', (columns[1] + columns[2]) / 2, tableTop + 6, { align: 'center' })
+    document.text('Quantity', (columns[2] + columns[3]) / 2, tableTop + 6, { align: 'center' })
+    document.text('Rate', (columns[3] + columns[4]) / 2, tableTop + 6, { align: 'center' })
+    document.text('Amount', (columns[4] + columns[5]) / 2, tableTop + 6, { align: 'center' })
+  }
+
+  function drawItemRows(pageItems, firstItemIndex) {
+    const rowStart = tableTop + headerHeight
+    document.setDrawColor(...blue)
+    document.setLineWidth(0.45)
+
+    for (let rowIndex = 0; rowIndex < rowsPerPage; rowIndex += 1) {
+      const y = rowStart + rowIndex * rowHeight
+      document.rect(left, y, right - left, rowHeight)
+      for (const x of columns.slice(1, -1)) {
+        document.line(x, y, x, y + rowHeight)
+      }
+
+      const item = pageItems[rowIndex]
+      if (!item) continue
+      const baseline = y + 5.6
+      setBlueText(11)
+      document.text(String(firstItemIndex + rowIndex + 1), (columns[0] + columns[1]) / 2, baseline, { align: 'center' })
+      const nameLines = document.splitTextToSize(item.name, columns[2] - columns[1] - 5)
+      document.text(nameLines.slice(0, 2), columns[1] + 2.5, y + (nameLines.length > 1 ? 3.1 : 5.6))
+      document.text(String(item.quantity), (columns[2] + columns[3]) / 2, baseline, { align: 'center' })
+      document.text(currency.format(item.rate), columns[4] - 2, baseline, { align: 'right' })
+      document.text(currency.format(item.totalRate), columns[5] - 2, baseline, { align: 'right' })
+    }
+  }
+
+  function drawTotalsAndFooter() {
+    const tableBottom = tableTop + headerHeight + rowsPerPage * rowHeight
+    const totalRows = [
+      ['Total', totals.subtotal],
+      ['SGST 2.5%', totals.sgst],
+      ['CGST 2.5%', totals.cgst],
+      ['Grand Total', totals.grandTotal],
+    ]
+    const summaryRowHeight = 8.5
+    document.setDrawColor(...blue)
+    document.setLineWidth(0.5)
+
+    totalRows.forEach(([label, amount], index) => {
+      const y = tableBottom + index * summaryRowHeight
+      document.rect(left, y, columns[4] - left, summaryRowHeight)
+      document.rect(columns[4], y, right - columns[4], summaryRowHeight)
+      setBlueText(index === totalRows.length - 1 ? 14 : 12)
+      document.text(label, (left + columns[4]) / 2, y + 5.8, { align: 'center' })
+      document.text(currency.format(amount), right - 2, y + 5.8, { align: 'right' })
+    })
+
+    const wordsTop = tableBottom + totalRows.length * summaryRowHeight + 8
+    setBlueText(14)
+    document.text('Amount in Words:', left + 2, wordsTop)
+    setBlueText(12)
+    const wordsLines = document.splitTextToSize(amountWords, right - left - 6)
+    const visibleWordsLines = wordsLines.slice(0, 2)
+    document.text(visibleWordsLines, left + 2, wordsTop + 9)
+    const wordsUnderlineY = wordsTop + 11 + (visibleWordsLines.length - 1) * 5
+    document.setDrawColor(...blue)
+    document.setLineWidth(0.3)
+    document.line(left + 2, wordsUnderlineY, right - 2, wordsUnderlineY)
+
+    setBlueText(14)
+    const bankTop = wordsTop + 24
+    const bankDetails = [
+      ['Account Name', 'Sri Harsha Ruchiram'],
+      ['Account Number', '242611010000174'],
+      ['Bank Name', 'Union Bank Of India'],
+      ['Branch', 'Abdullapurmet'],
+      ['IFSC Code', 'UBIN0824267'],
+    ]
+    bankDetails.forEach(([label, value], index) => {
+      const y = bankTop + index * 6
+      document.text(label, left + 3, y)
+      document.text(':', left + 49, y)
+      document.text(value, left + 53, y)
+    })
+    setBlueText(14)
+    const proprietorY = pageHeight - 14
+    document.text('For Sri Harsha Ruchiram', right - 2, proprietorY - 12, { align: 'right' })
+    document.text('Proprietor', right - 2, proprietorY, { align: 'right' })
+  }
+
+  for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+    if (pageIndex > 0) document.addPage()
+    drawPageHeader(pageIndex)
+    drawTableHeader()
+    const start = pageIndex * rowsPerPage
+    drawItemRows(items.slice(start, start + rowsPerPage), start)
+    if (pageIndex === pageCount - 1) {
+      drawTotalsAndFooter()
+    } else {
+      setBlueText(9)
+      document.text('Continued on next page', right - 3, pageHeight - 12, { align: 'right' })
+    }
+  }
+
+  document.save(fileName)
+}
+
 function BrandMark() {
   return (
     <>
@@ -773,38 +940,21 @@ function OwnerDashboard({ onSignOut }) {
         return rightDate.localeCompare(leftDate)
       })
       const billItems = groupFoodItemsForBill(sortedFoodItems)
-      const pdfCurrencyFormatter = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 })
+      const totals = calculateFoodItemBill(sortedFoodItems)
       const invoiceDate = new Date()
-      const invoiceNumber = `SHR-${invoiceDate.toISOString().replace(/[-:TZ.]/g, '').slice(0, 17)}`
-      const itemDates = sortedFoodItems
-        .map((item) => String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10))
-        .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
-        .sort()
-      const firstDate = itemDates[0]
-      const lastDate = itemDates[itemDates.length - 1]
-      const invoicePeriod = firstDate
-        ? firstDate === lastDate
-          ? formatAddedDate(firstDate)
-          : `${formatAddedDate(firstDate)} - ${formatAddedDate(lastDate)}`
-        : 'Not specified'
-      await downloadPdfReport({
-        title: 'Invoice',
+      const invoiceDateValue = [
+        invoiceDate.getFullYear(),
+        String(invoiceDate.getMonth() + 1).padStart(2, '0'),
+        String(invoiceDate.getDate()).padStart(2, '0'),
+      ].join('-')
+      const invoiceNumber = formatFoodInvoiceNumber(invoiceDate)
+      await downloadFoodInvoicePdf({
         fileName: `sri-harsha-ruchiram-invoice-${invoiceNumber}.pdf`,
-        logo: shLogo,
-        headers: ['S.No.', 'Description', 'Quantity', 'Unit price', 'Amount'],
-        rows: billItems.map((item, index) => [
-          String(index + 1),
-          item.name,
-          String(item.quantity),
-          `INR ${pdfCurrencyFormatter.format(item.rate)}`,
-          `INR ${pdfCurrencyFormatter.format(item.totalRate)}`,
-        ]),
-        totalLabel: `INR ${pdfCurrencyFormatter.format(filteredFoodItemsTotal)}`,
-        invoice: {
-          number: invoiceNumber,
-          date: formatAddedDate(invoiceDate.toISOString()),
-          period: invoicePeriod,
-        },
+        billNumber: invoiceNumber,
+        date: formatAddedDate(invoiceDateValue),
+        items: billItems,
+        totals,
+        amountWords: amountInIndianWords(totals.grandTotal),
       })
     } catch (downloadError) {
       const message = downloadError instanceof Error ? downloadError.message : 'An unexpected error occurred.'
