@@ -21,8 +21,11 @@ export function groupFoodItemsForBill(foodItems) {
 }
 
 export function formatFoodInvoiceNumber(date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  return `SHR-${date.getFullYear()}/${month}`
+  const year = typeof date === 'string' ? date.slice(0, 4) : date.getFullYear()
+  const month = typeof date === 'string'
+    ? date.slice(5, 7)
+    : String(date.getMonth() + 1).padStart(2, '0')
+  return `SHR-${year}/${month}`
 }
 
 export function calculateFoodItemBill(foodItems) {

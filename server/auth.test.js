@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID, scryptSync } from 'node:crypto'
 import test from 'node:test'
-import { createAuthHandler } from './auth.js'
+import { createAuthHandler, getTodayDateInIndia } from './auth.js'
+
+test('server date uses India time regardless of the host timezone', () => {
+  assert.equal(getTodayDateInIndia(new Date('2026-12-18T19:00:00.000Z')), '2026-12-19')
+})
 
 test('owner data requires a valid session and persists item changes', async (context) => {
   const password = 'safe-test-password'
@@ -150,6 +154,8 @@ test('owner data requires a valid session and persists item changes', async (con
   })
 
   assert.equal(login.status, 200)
+  const loginPayload = await login.clone().json()
+  assert.match(loginPayload.today, /^\d{4}-\d{2}-\d{2}$/)
 
   const setCookie = login.headers.get('set-cookie')
   assert.ok(setCookie, 'Login should return a session cookie')
@@ -331,7 +337,10 @@ test('owner data requires a valid session and persists item changes', async (con
     headers: { Cookie: cookie },
   })
 
-  assert.deepEqual(await ownerData.json(), {
+  const ownerDataPayload = await ownerData.json()
+  assert.match(ownerDataPayload.today, /^\d{4}-\d{2}-\d{2}$/)
+  delete ownerDataPayload.today
+  assert.deepEqual(ownerDataPayload, {
     items: [createdPiecesItem, createdItem],
     foodItems: [createdFoodItem],
     employees: [],
@@ -363,7 +372,10 @@ test('owner data requires a valid session and persists item changes', async (con
     headers: { Cookie: cookie },
   })
 
-  assert.deepEqual(await ownerDataAfterItemRemoval.json(), {
+  const ownerDataAfterItemRemovalPayload = await ownerDataAfterItemRemoval.json()
+  assert.match(ownerDataAfterItemRemovalPayload.today, /^\d{4}-\d{2}-\d{2}$/)
+  delete ownerDataAfterItemRemovalPayload.today
+  assert.deepEqual(ownerDataAfterItemRemovalPayload, {
     items: [createdItem],
     foodItems: [createdFoodItem],
     employees: [],
@@ -447,7 +459,10 @@ test('owner data requires a valid session and persists item changes', async (con
     },
   )
 
-  assert.deepEqual(await ownerDataAfterRemoval.json(), {
+  const ownerDataAfterRemovalPayload = await ownerDataAfterRemoval.json()
+  assert.match(ownerDataAfterRemovalPayload.today, /^\d{4}-\d{2}-\d{2}$/)
+  delete ownerDataAfterRemovalPayload.today
+  assert.deepEqual(ownerDataAfterRemovalPayload, {
     items: [createdItem],
     foodItems: [createdFoodItem],
     employees: [],
@@ -482,7 +497,10 @@ test('owner data requires a valid session and persists item changes', async (con
     },
   )
 
-  assert.deepEqual(await ownerDataAfterFoodItemRemoval.json(), {
+  const ownerDataAfterFoodItemRemovalPayload = await ownerDataAfterFoodItemRemoval.json()
+  assert.match(ownerDataAfterFoodItemRemovalPayload.today, /^\d{4}-\d{2}-\d{2}$/)
+  delete ownerDataAfterFoodItemRemovalPayload.today
+  assert.deepEqual(ownerDataAfterFoodItemRemovalPayload, {
     items: [createdItem],
     foodItems: [],
     employees: [],

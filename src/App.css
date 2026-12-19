@@ -920,7 +920,8 @@ a:focus-visible,
 }
 
 .food-catalog-panel .workspace-heading > p:last-child,
-.food-item-form > label {
+.food-item-form > label,
+.food-item-form .item-name-field {
   font-size: 15px;
 }
 
@@ -935,6 +936,14 @@ a:focus-visible,
   padding: 10px 12px;
   resize: vertical;
   font-size: 14px;
+}
+
+.food-item-form .item-name-suggestions button {
+  font-size: 14px;
+}
+
+.food-item-form .item-name-suggestions small {
+  font-size: 12px;
 }
 
 .food-item-remarks {

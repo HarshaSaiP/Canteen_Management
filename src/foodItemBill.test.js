@@ -23,6 +23,7 @@ test('bill combines same-name food entries at the same rate only', () => {
 test('bill number uses the year and zero-padded month', () => {
   assert.equal(formatFoodInvoiceNumber(new Date(2026, 0, 18)), 'SHR-2026/01')
   assert.equal(formatFoodInvoiceNumber(new Date(2026, 1, 18)), 'SHR-2026/02')
+  assert.equal(formatFoodInvoiceNumber('2026-12-19'), 'SHR-2026/12')
 })
 
 test('bill calculates each 2.5% tax from the item subtotal', () => {

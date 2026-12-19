@@ -27,12 +27,6 @@ async function requestJson(url, options = {}) {
   return payload
 }
 
-function getTodayDateInputValue() {
-  const date = new Date()
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
-  return date.toISOString().slice(0, 10)
-}
-
 function formatDateInputValue(dateValue) {
   const date = String(dateValue ?? '').slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return ''
@@ -59,6 +53,10 @@ function parseDateInputValue(dateValue) {
   }
 
   return `${yearText}-${monthText}-${dayText}`
+}
+
+function isValidIsoDate(dateValue) {
+  return parseDateInputValue(formatDateInputValue(dateValue)) === dateValue
 }
 
 function DateInput({ id, name, value, defaultValue, onChange, required = false }) {
@@ -158,20 +156,19 @@ function formatCompactCurrency(amount) {
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const COPYRIGHT_YEAR = new Date().getFullYear()
 
-function ExpenditureCharts({ items }) {
+function ExpenditureCharts({ items, todayDate }) {
   const [itemLimit, setItemLimit] = useState('10')
   const [monthFilter, setMonthFilter] = useState('all')
-  const [currentDate] = useState(() => new Date())
-  const today = getTodayDateInputValue()
-  const currentYear = currentDate.getFullYear()
+  const today = todayDate
+  const currentYear = Number(today.slice(0, 4))
+  const currentMonth = Number(today.slice(5, 7)) - 1
   const latestDatedItem = items.reduce((latest, item) => {
     const date = String(item.dateAdded ?? item.createdAt ?? '').slice(0, 10)
     if (!/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(date) || date > today) return latest
     return !latest || date > latest.date ? { item, date } : latest
   }, null)
-  const selectedMonthIndex = currentYear * 12 + currentDate.getMonth() - Number(monthFilter)
+  const selectedMonthIndex = currentYear * 12 + currentMonth - Number(monthFilter)
   const selectedYearMonth = monthFilter === 'all'
     ? ''
     : `${Math.floor(selectedMonthIndex / 12)}-${String(selectedMonthIndex % 12 + 1).padStart(2, '0')}`
@@ -341,7 +338,7 @@ function ExpenditureCharts({ items }) {
   )
 }
 
-async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, logo, invoice }) {
+async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, logo, invoice, todayDate }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
@@ -387,7 +384,7 @@ async function downloadPdfReport({ title, fileName, headers, rows, totalLabel, l
     document.setTextColor(100, 114, 97)
     document.text(title, 43, 24)
     document.setFontSize(10)
-    document.text(`Date: ${formatAddedDate(getTodayDateInputValue())}`, 196, 16, { align: 'right' })
+    document.text(`Date: ${formatAddedDate(todayDate)}`, 196, 16, { align: 'right' })
     tableStartY = 36
   } else {
     document.setFontSize(18)
@@ -738,17 +735,19 @@ function LoginPage({ onLogin }) {
   )
 }
 
-function OwnerDashboard({ onSignOut }) {
+function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateError }) {
   const [activeOption, setActiveOption] = useState('')
   const [items, setItems] = useState([])
   const [foodItems, setFoodItems] = useState([])
   const [employees, setEmployees] = useState([])
   const [payments, setPayments] = useState([])
+  const [todayDate, setTodayDate] = useState(initialTodayDate)
   const [itemName, setItemName] = useState('')
   const [itemQuantityUnit, setItemQuantityUnit] = useState('kg')
   const [foodItemName, setFoodItemName] = useState('')
   const [foodItemRate, setFoodItemRate] = useState('')
   const [showItemNameSuggestions, setShowItemNameSuggestions] = useState(false)
+  const [showFoodItemNameSuggestions, setShowFoodItemNameSuggestions] = useState(false)
   const [itemSearch, setItemSearch] = useState('')
   const [foodItemSearch, setFoodItemSearch] = useState('')
   const [expandedItemName, setExpandedItemName] = useState('')
@@ -770,7 +769,7 @@ function OwnerDashboard({ onSignOut }) {
   const [isRemovingFoodItem, setIsRemovingFoodItem] = useState(false)
   const [pendingEmployeeRemoval, setPendingEmployeeRemoval] = useState(null)
   const [isRemovingEmployee, setIsRemovingEmployee] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialDateError)
   const [isLoading, setIsLoading] = useState(true)
   const addItemFormRef = useRef(null)
   const itemConfirmationDialogRef = useRef(null)
@@ -791,6 +790,12 @@ function OwnerDashboard({ onSignOut }) {
     : null
   const foodItemNames = [...new Map(foodItems.map((item) => [item.name.toLocaleLowerCase(), item.name])).values()]
     .sort((left, right) => left.localeCompare(right))
+  const normalizedFoodItemName = foodItemName.trim().toLocaleLowerCase()
+  const matchingFoodItemNames = normalizedFoodItemName
+    ? foodItemNames.filter((name) => name.toLocaleLowerCase().startsWith(normalizedFoodItemName)).slice(0, 6)
+    : []
+  const shouldShowFoodItemNameSuggestions = showFoodItemNameSuggestions && matchingFoodItemNames.length > 0
+  const exactFoodItemMatch = foodItemNames.find((name) => name.toLocaleLowerCase() === normalizedFoodItemName)
   const normalizedItemSearch = itemSearch.trim().toLocaleLowerCase()
   const dateFilterStartIso = parseDateInputValue(dateFilterStart)
   const dateFilterEndIso = parseDateInputValue(dateFilterEnd)
@@ -901,6 +906,11 @@ function OwnerDashboard({ onSignOut }) {
   }, [pendingEmployeeRemoval])
 
   async function downloadItemsPdf() {
+    if (!isValidIsoDate(todayDate)) {
+      setError('Could not sync today’s date from the server.')
+      return
+    }
+
     setError('')
     setIsDownloadingItemsPdf(true)
     try {
@@ -914,6 +924,7 @@ function OwnerDashboard({ onSignOut }) {
         title: 'Items purchase report',
         fileName: 'sri-harsha-ruchiram-items.pdf',
         headers: ['Item', 'Date purchased', 'Quantity', 'Price'],
+        todayDate,
         rows: sortedItems.map((item) => [
           item.name,
           formatAddedDate(item.dateAdded ?? item.createdAt),
@@ -931,6 +942,11 @@ function OwnerDashboard({ onSignOut }) {
   }
 
   async function downloadFoodItemsBill() {
+    if (!isValidIsoDate(todayDate)) {
+      setError('Could not sync today’s date from the server.')
+      return
+    }
+
     setError('')
     setIsDownloadingFoodItemsBill(true)
     try {
@@ -941,17 +957,11 @@ function OwnerDashboard({ onSignOut }) {
       })
       const billItems = groupFoodItemsForBill(sortedFoodItems)
       const totals = calculateFoodItemBill(sortedFoodItems)
-      const invoiceDate = new Date()
-      const invoiceDateValue = [
-        invoiceDate.getFullYear(),
-        String(invoiceDate.getMonth() + 1).padStart(2, '0'),
-        String(invoiceDate.getDate()).padStart(2, '0'),
-      ].join('-')
-      const invoiceNumber = formatFoodInvoiceNumber(invoiceDate)
+      const invoiceNumber = formatFoodInvoiceNumber(todayDate)
       await downloadFoodInvoicePdf({
         fileName: `sri-harsha-ruchiram-invoice-${invoiceNumber}.pdf`,
         billNumber: invoiceNumber,
-        date: formatAddedDate(invoiceDateValue),
+        date: formatAddedDate(todayDate),
         items: billItems,
         totals,
         amountWords: amountInIndianWords(totals.grandTotal),
@@ -977,10 +987,16 @@ function OwnerDashboard({ onSignOut }) {
     requestJson('/api/owner-data')
       .then((data) => {
         if (active) {
+          if (!isValidIsoDate(data.today)) {
+            throw new Error('Could not sync today’s date from the server.')
+          }
+          setTodayDate(data.today)
+          onTodaySync(data.today)
           setItems(data.items)
           setFoodItems(data.foodItems)
           setEmployees(data.employees)
           setPayments(data.payments)
+          setError('')
         }
       })
       .catch((requestError) => {
@@ -992,7 +1008,7 @@ function OwnerDashboard({ onSignOut }) {
     return () => {
       active = false
     }
-  }, [handleRequestError])
+  }, [handleRequestError, onTodaySync])
 
   function reviewItemAddition(event) {
     event.preventDefault()
@@ -1094,6 +1110,7 @@ function OwnerDashboard({ onSignOut }) {
       form.reset()
       setFoodItemName('')
       setFoodItemRate('')
+      setShowFoodItemNameSuggestions(false)
     } catch (requestError) {
       handleRequestError(requestError)
     }
@@ -1282,7 +1299,7 @@ function OwnerDashboard({ onSignOut }) {
         </div>
 
         {error && <p className="dashboard-error" role="alert">{error}</p>}
-        {!isLoading && !activeOption && <ExpenditureCharts items={items} />}
+        {!isLoading && !activeOption && todayDate && <ExpenditureCharts items={items} todayDate={todayDate} />}
         {isLoading ? (
           <p className="dashboard-loading" role="status">Loading your workspace…</p>
         ) : (
@@ -1378,7 +1395,7 @@ function OwnerDashboard({ onSignOut }) {
                   </label>
                   <label>
                     Date added
-                    <DateInput defaultValue={getTodayDateInputValue()} name="dateAdded" required />
+                    <DateInput defaultValue={todayDate} name="dateAdded" required />
                   </label>
                   <button className="submit-button" type="submit">Save item <span aria-hidden="true">→</span></button>
                 </form>
@@ -1393,25 +1410,55 @@ function OwnerDashboard({ onSignOut }) {
                   <p>Enter the food item details for your menu.</p>
                 </div>
                 <form className="workspace-form food-item-form" onSubmit={addFoodItem}>
-                  <label>
-                    Food item name
-                    <input
-                      autoComplete="off"
-                      maxLength="100"
-                      name="name"
-                      onChange={(event) => {
-                        const nextName = event.target.value
-                        setFoodItemName(nextName)
-                        const matchingFoodItem = foodItems.find(
-                          (foodItem) => foodItem.name.toLocaleLowerCase() === nextName.trim().toLocaleLowerCase(),
-                        )
-                        setFoodItemRate(matchingFoodItem ? String(matchingFoodItem.rate) : '')
-                      }}
-                      placeholder="e.g. Vegetable biryani"
-                      required
-                      value={foodItemName}
-                    />
-                  </label>
+                  <div className="item-name-field">
+                    <div className="item-name-control">
+                      <label htmlFor="new-food-item-name">Food item name</label>
+                      <input
+                        aria-controls="existing-food-item-names"
+                        aria-expanded={shouldShowFoodItemNameSuggestions}
+                        aria-autocomplete="list"
+                        autoComplete="off"
+                        id="new-food-item-name"
+                        maxLength="100"
+                        name="name"
+                        onChange={(event) => {
+                          const nextName = event.target.value
+                          setFoodItemName(nextName)
+                          setShowFoodItemNameSuggestions(true)
+                          const matchingFoodItem = foodItems.find(
+                            (foodItem) => foodItem.name.toLocaleLowerCase() === nextName.trim().toLocaleLowerCase(),
+                          )
+                          setFoodItemRate(matchingFoodItem ? String(matchingFoodItem.rate) : '')
+                        }}
+                        placeholder="e.g. Vegetable biryani"
+                        required
+                        value={foodItemName}
+                      />
+                      {shouldShowFoodItemNameSuggestions && (
+                        <ul className="item-name-suggestions" id="existing-food-item-names">
+                          {matchingFoodItemNames.map((name) => (
+                            <li key={name}>
+                              <button
+                                aria-label={`Use existing food item name ${name}`}
+                                onClick={() => {
+                                  setFoodItemName(name)
+                                  const matchingFoodItem = foodItems.find(
+                                    (foodItem) => foodItem.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                                  )
+                                  setFoodItemRate(matchingFoodItem ? String(matchingFoodItem.rate) : '')
+                                  setShowFoodItemNameSuggestions(false)
+                                }}
+                                type="button"
+                              >
+                                <span>{name}</span>
+                                <small>{name === exactFoodItemMatch ? 'Already in catalog' : 'Use existing name'}</small>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
                   <label className="food-quantity-field" htmlFor="food-item-quantity">
                     Quantity
                     <input id="food-item-quantity" min="1" name="quantity" placeholder="e.g. 25" required step="1" type="number" />
@@ -1431,7 +1478,7 @@ function OwnerDashboard({ onSignOut }) {
                   </label>
                   <label>
                     Date added
-                    <DateInput defaultValue={getTodayDateInputValue()} name="dateAdded" required />
+                    <DateInput defaultValue={todayDate} name="dateAdded" required />
                   </label>
                   <label className="food-item-remarks">
                     Remarks
@@ -1699,7 +1746,7 @@ function OwnerDashboard({ onSignOut }) {
                       </label>
                       <label>
                         Payment date
-                        <DateInput defaultValue={getTodayDateInputValue()} name="paidOn" required />
+                        <DateInput defaultValue={todayDate} name="paidOn" required />
                       </label>
                       <label htmlFor="payment-remarks">
                         Remarks
@@ -2104,17 +2151,31 @@ function OwnerDashboard({ onSignOut }) {
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
+  const [todayDate, setTodayDate] = useState('')
+  const [dateSyncError, setDateSyncError] = useState('')
+  const syncTodayDate = useCallback((date) => {
+    setTodayDate(date)
+    setDateSyncError('')
+  }, [])
 
   useEffect(() => {
     let active = true
     requestJson('/api/auth/session')
       .then((session) => {
-        if (active && session.authenticated) {
-          setIsAuthenticated(true)
+        if (active) {
+          if (isValidIsoDate(session.today)) {
+            syncTodayDate(session.today)
+          } else {
+            setDateSyncError('Could not sync today’s date from the server.')
+          }
+          if (session.authenticated) setIsAuthenticated(true)
         }
       })
       .catch(() => {
-        if (active) setIsAuthenticated(false)
+        if (active) {
+          setIsAuthenticated(false)
+          setDateSyncError('Could not sync today’s date from the server.')
+        }
       })
       .finally(() => {
         if (active) setIsCheckingSession(false)
@@ -2122,13 +2183,18 @@ function App() {
     return () => {
       active = false
     }
-  }, [])
+  }, [syncTodayDate])
 
   async function signIn(credentials) {
-    await requestJson('/api/auth/login', {
+    const session = await requestJson('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
     })
+    if (isValidIsoDate(session.today)) {
+      syncTodayDate(session.today)
+    } else {
+      setDateSyncError('Could not sync today’s date from the server.')
+    }
     setIsAuthenticated(true)
   }
 
@@ -2145,12 +2211,20 @@ function App() {
       {isCheckingSession ? (
         <main className="session-loading" role="status">Checking your secure session…</main>
       ) : isAuthenticated ? (
-        <OwnerDashboard onSignOut={signOut} />
+        <OwnerDashboard
+          initialDateError={dateSyncError}
+          initialTodayDate={todayDate}
+          onSignOut={signOut}
+          onTodaySync={syncTodayDate}
+        />
       ) : (
         <LoginPage onLogin={signIn} />
       )}
+      {!isAuthenticated && !isCheckingSession && dateSyncError && (
+        <p className="dashboard-error" role="alert">{dateSyncError}</p>
+      )}
       <footer className="site-footer">
-        &copy; {COPYRIGHT_YEAR} Sri Harsha Ruchiram. All rights reserved.
+        &copy; {todayDate ? `${todayDate.slice(0, 4)} ` : ''}Sri Harsha Ruchiram. All rights reserved.
       </footer>
     </div>
   )

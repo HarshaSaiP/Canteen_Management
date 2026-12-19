@@ -158,6 +158,21 @@ function isValidDateOnly(value) {
     date.toISOString().slice(0, 10) === value
 }
 
+export function getTodayDateInIndia(date = new Date()) {
+  const dateParts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+      .formatToParts(date)
+      .map(({ type, value }) => [type, value]),
+  )
+
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`
+}
+
 export function createAuthHandler({
   env = process.env,
   database = createOwnerDatabase(env),
@@ -207,7 +222,10 @@ export function createAuthHandler({
         const token = verifyCookie(request, secret)
 
         if (!token) {
-          sendJson(response, 200, { authenticated: false })
+          sendJson(response, 200, {
+            authenticated: false,
+            today: getTodayDateInIndia(),
+          })
           return
         }
 
@@ -222,6 +240,7 @@ export function createAuthHandler({
         sendJson(response, 200, {
           authenticated,
           username: authenticated ? session.username : null,
+          today: getTodayDateInIndia(),
         })
 
         return
@@ -346,6 +365,7 @@ export function createAuthHandler({
           {
             authenticated: true,
             username,
+            today: getTodayDateInIndia(),
           },
           {
             'Set-Cookie': createCookie(token, secret, secureCookies),
@@ -410,7 +430,10 @@ export function createAuthHandler({
           url.pathname === '/api/owner-data' &&
           request.method === 'GET'
         ) {
-          sendJson(response, 200, await database.getOwnerData())
+          sendJson(response, 200, {
+            ...await database.getOwnerData(),
+            today: getTodayDateInIndia(),
+          })
           return
         }
 
