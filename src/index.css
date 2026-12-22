@@ -15,7 +15,10 @@
   --leaf: #8dbb7c;
   --cream: #f8f5e9;
   --spice: #d88358;
-  --saffron: #e8bd67;
+  --saffron: #ffc32f;
+  --logo-gold: #ffc32f;
+  --logo-gold-deep: #fcad0a;
+  --logo-gold-soft: #fff4c7;
   --font-display: 'DM Serif Display', Georgia, 'Times New Roman', serif;
 }
 
@@ -47,5 +50,5 @@ input {
 
 ::selection {
   color: #193c2d;
-  background: #e8bd67;
+  background: var(--logo-gold);
 }

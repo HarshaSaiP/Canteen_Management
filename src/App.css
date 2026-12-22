@@ -138,7 +138,7 @@
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(230 182 91 / 22%), rgb(230 182 91 / 4%) 70%);
+  background: radial-gradient(circle, rgb(255 195 47 / 28%), rgb(255 195 47 / 4%) 70%);
   transform: translate(-50%, -50%);
 }
 
@@ -227,7 +227,7 @@
 
 .form-heading .eyebrow {
   margin-bottom: 11px;
-  color: #a66a3c;
+  color: #8a6410;
 }
 
 .form-heading h2 {
@@ -381,7 +381,7 @@ a:focus-visible,
 }
 
 .submit-button span {
-  color: #f0c86e;
+  color: var(--logo-gold);
   font-size: 17px;
   line-height: 1;
 }
@@ -427,7 +427,7 @@ a:focus-visible,
 .dashboard-shell {
   flex: 1;
   background:
-    radial-gradient(ellipse at 90% 4%, rgb(230 182 91 / 12%), transparent 25%),
+    radial-gradient(ellipse at 90% 4%, rgb(255 195 47 / 14%), transparent 25%),
     #f5f2e8;
 }
 
@@ -489,7 +489,7 @@ a:focus-visible,
 
 .workspace-heading .eyebrow {
   margin-bottom: 10px;
-  color: #a66a3c;
+  color: #8a6410;
 }
 
 .workspace-heading h2 {
@@ -544,8 +544,8 @@ a:focus-visible,
 }
 
 .option-card.is-selected {
-  border-color: #7e9c70;
-  box-shadow: 0 0 0 2px rgb(83 121 72 / 11%);
+  border-color: var(--logo-gold-deep);
+  box-shadow: 0 0 0 2px rgb(255 195 47 / 18%);
 }
 
 .option-icon {
@@ -562,8 +562,8 @@ a:focus-visible,
 }
 
 .employee-icon {
-  background: #fbf0df;
-  color: #a66a3c;
+  background: var(--logo-gold-soft);
+  color: #94701a;
 }
 
 .list-icon {
@@ -573,8 +573,8 @@ a:focus-visible,
 }
 
 .food-icon {
-  background: #fbf0df;
-  color: #a66a3c;
+  background: var(--logo-gold-soft);
+  color: #94701a;
 }
 
 .option-title {
@@ -1024,7 +1024,7 @@ a:focus-visible,
 
 .item-confirmation-content .eyebrow {
   margin-bottom: 10px;
-  color: #a66a3c;
+  color: #8a6410;
   font-size: 12px;
 }
 
@@ -1083,12 +1083,12 @@ a:focus-visible,
 }
 
 .confirmation-price {
-  border-color: #efdfc5;
-  background: #fbf0df;
+  border-color: #f1d36a;
+  background: var(--logo-gold-soft);
 }
 
 .confirmation-price strong {
-  color: #8c542d;
+  color: #94701a;
 }
 
 .confirmation-quantity {
@@ -1693,12 +1693,12 @@ a:focus-visible,
 }
 
 .item-group-price {
-  border-color: #efdfc5;
-  background: #fbf0df;
+  border-color: #f1d36a;
+  background: var(--logo-gold-soft);
 }
 
 .item-group .item-group-price strong {
-  color: #8c542d;
+  color: #94701a;
 }
 
 .item-group-quantity {
@@ -1768,16 +1768,16 @@ a:focus-visible,
 }
 
 .addition-price {
-  border-color: #efdfc5;
-  background: #fbf0df;
+  border-color: #f1d36a;
+  background: var(--logo-gold-soft);
 }
 
 .addition-price strong {
-  color: #8c542d;
+  color: #94701a;
 }
 
 .addition-price .addition-price-per-unit {
-  color: #8c542d;
+  color: #94701a;
   font-size: 11px;
   font-weight: 400;
 }
@@ -1995,8 +1995,8 @@ a:focus-visible,
 
 .item-record-icon {
   border-radius: 10px;
-  background: #fbf0df;
-  color: #a66a3c;
+  background: var(--logo-gold-soft);
+  color: #94701a;
   font-size: 20px;
 }
 
