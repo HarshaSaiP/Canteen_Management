@@ -1257,16 +1257,6 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
             <span className="option-description">Add a product to your catalog.</span>
           </button>
           <button
-            aria-pressed={activeOption === 'food'}
-            className={`option-card food-menu-option ${activeOption === 'food' ? 'is-selected' : ''}`}
-            onClick={() => { setActiveOption('food'); setError('') }}
-            type="button"
-          >
-            <span className="option-icon food-icon" aria-hidden="true">＋</span>
-            <span className="option-title">Add food item</span>
-            <span className="option-description">Add food items and their prices.</span>
-          </button>
-          <button
             aria-pressed={activeOption === 'employees'}
             className={`option-card ${activeOption === 'employees' ? 'is-selected' : ''}`}
             onClick={() => { setActiveOption('employees'); setError('') }}
@@ -1286,6 +1276,21 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
             <span className="option-title">View your items</span>
             <span className="option-description">{items.length} {items.length === 1 ? 'item' : 'items'} in your catalog.</span>
           </button>
+          <button
+            aria-pressed={activeOption === 'food'}
+            className={`option-card food-menu-option ${activeOption === 'food' ? 'is-selected' : ''}`}
+            onClick={() => { setActiveOption('food'); setError('') }}
+            type="button"
+          >
+            <span className="option-icon food-icon" aria-hidden="true">＋</span>
+            <span className="option-title">Add food item</span>
+            <span className="option-description">Add food items and their prices.</span>
+          </button>
+          <div className="option-card manage-menu-option manage-menu-card" aria-label="Manage menu">
+            <span className="option-icon food-icon" aria-hidden="true">▦</span>
+            <span className="option-title">Manage menu</span>
+            <span className="option-description">Organize your menu.</span>
+          </div>
           <button
             aria-pressed={activeOption === 'food-items'}
             className={`option-card view-food-option ${activeOption === 'food-items' ? 'is-selected' : ''}`}

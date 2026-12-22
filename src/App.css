@@ -517,6 +517,21 @@ a:focus-visible,
   grid-row: 2;
 }
 
+.manage-menu-option {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.manage-menu-card {
+  cursor: default;
+}
+
+.manage-menu-card:hover {
+  border-color: #e5e2d6;
+  box-shadow: none;
+  transform: none;
+}
+
 .view-food-option {
   grid-column: 3;
   grid-row: 2;
@@ -2109,9 +2124,19 @@ a:focus-visible,
     grid-template-columns: 1fr;
   }
 
-  .view-food-option {
+  .food-menu-option {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .manage-menu-option {
     grid-column: 1;
     grid-row: 5;
+  }
+
+  .view-food-option {
+    grid-column: 1;
+    grid-row: 6;
   }
 
   .expenditure-charts {
