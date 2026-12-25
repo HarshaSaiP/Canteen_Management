@@ -924,8 +924,11 @@ a:focus-visible,
 
 .menu-table tbody td {
   height: 64px;
-  background: #fffefa;
-  color: #a6ab9f;
+  background: #fff4d6;
+  color: #173f6e;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .menu-table td input {
@@ -937,7 +940,7 @@ a:focus-visible,
   background: #fffefa;
   color: #293a2f;
   font: inherit;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .menu-table td input:focus-visible,
@@ -946,8 +949,12 @@ a:focus-visible,
   outline-offset: 2px;
 }
 
-.menu-table tbody tr:nth-child(even) td {
-  background: #fbf8ef;
+.menu-table tbody tr:nth-child(2) td {
+  background: #eef4e8;
+}
+
+.menu-table tbody tr:nth-child(3) td {
+  background: #eaf0f8;
 }
 
 .menu-table tr > :last-child {
