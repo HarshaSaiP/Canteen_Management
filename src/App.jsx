@@ -1257,16 +1257,6 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
             <span className="option-description">Add a product to your catalog.</span>
           </button>
           <button
-            aria-pressed={activeOption === 'employees'}
-            className={`option-card ${activeOption === 'employees' ? 'is-selected' : ''}`}
-            onClick={() => { setActiveOption('employees'); setError('') }}
-            type="button"
-          >
-            <span className="option-icon employee-icon" aria-hidden="true">♧</span>
-            <span className="option-title">Manage employees</span>
-            <span className="option-description">Keep your team list up to date.</span>
-          </button>
-          <button
             aria-pressed={activeOption === 'items'}
             className={`option-card ${activeOption === 'items' ? 'is-selected' : ''}`}
             onClick={() => { setActiveOption('items'); setError('') }}
@@ -1275,6 +1265,16 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
             <span className="option-icon list-icon" aria-hidden="true">▤</span>
             <span className="option-title">View your items</span>
             <span className="option-description">{items.length} {items.length === 1 ? 'item' : 'items'} in your catalog.</span>
+          </button>
+          <button
+            aria-pressed={activeOption === 'employees'}
+            className={`option-card ${activeOption === 'employees' ? 'is-selected' : ''}`}
+            onClick={() => { setActiveOption('employees'); setError('') }}
+            type="button"
+          >
+            <span className="option-icon employee-icon" aria-hidden="true">♧</span>
+            <span className="option-title">Manage employees</span>
+            <span className="option-description">Keep your team list up to date.</span>
           </button>
           <button
             aria-pressed={activeOption === 'food'}
