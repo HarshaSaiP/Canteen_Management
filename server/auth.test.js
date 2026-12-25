@@ -12,12 +12,17 @@ test('server date uses India time regardless of the host timezone', () => {
 test('owner data requires a valid session and persists item changes', async (context) => {
   const password = 'safe-test-password'
   const salt = randomBytes(16)
-  const data = { items: [], foodItems: [], employees: [], payments: [] }
+  const data = { items: [], foodItems: [], employees: [], payments: [], weeklyMenu: [] }
   const sessions = new Map()
 
   const database = {
     async getOwnerData() {
       return structuredClone(data)
+    },
+
+    async saveWeeklyMenu(entries) {
+      data.weeklyMenu = structuredClone(entries)
+      return structuredClone(data.weeklyMenu)
     },
 
     async addItem(item) {
@@ -134,6 +139,10 @@ test('owner data requires a valid session and persists item changes', async (con
   // Unauthenticated access should be rejected.
   const unauthorized = await fetch(`${baseUrl}/api/owner-data`)
   assert.equal(unauthorized.status, 401)
+  const unauthorizedMenuSave = await fetch(`${baseUrl}/api/menu`, {
+    method: 'PUT',
+  })
+  assert.equal(unauthorizedMenuSave.status, 401)
 
   // Incorrect password should be rejected.
   const invalidLogin = await fetch(`${baseUrl}/api/auth/login`, {
@@ -161,6 +170,39 @@ test('owner data requires a valid session and persists item changes', async (con
   assert.ok(setCookie, 'Login should return a session cookie')
 
   const cookie = setCookie.split(';')[0]
+
+  const weeklyMenuEntries = ['Tiffin', 'Lunch', 'Dinner'].flatMap((meal) =>
+    ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => ({
+      meal,
+      day,
+      item: meal === 'Tiffin' && day === 'Monday' ? '  Idli  ' : '',
+    })),
+  )
+  const saveWeeklyMenu = await fetch(`${baseUrl}/api/menu`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({ entries: weeklyMenuEntries }),
+  })
+  assert.equal(saveWeeklyMenu.status, 200)
+  const savedWeeklyMenu = await saveWeeklyMenu.json()
+  assert.equal(savedWeeklyMenu.entries.length, 21)
+  assert.equal(
+    savedWeeklyMenu.entries.find((entry) => entry.meal === 'Tiffin' && entry.day === 'Monday').item,
+    'Idli',
+  )
+
+  const invalidWeeklyMenu = await fetch(`${baseUrl}/api/menu`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+    },
+    body: JSON.stringify({ entries: weeklyMenuEntries.slice(1) }),
+  })
+  assert.equal(invalidWeeklyMenu.status, 400)
 
   // Add an item.
   const addItem = await fetch(`${baseUrl}/api/items`, {
@@ -345,6 +387,7 @@ test('owner data requires a valid session and persists item changes', async (con
     foodItems: [createdFoodItem],
     employees: [],
     payments: [],
+    weeklyMenu: savedWeeklyMenu.entries,
   })
 
   const removeItem = await fetch(
@@ -380,6 +423,7 @@ test('owner data requires a valid session and persists item changes', async (con
     foodItems: [createdFoodItem],
     employees: [],
     payments: [],
+    weeklyMenu: savedWeeklyMenu.entries,
   })
 
   // Add an employee.
@@ -467,6 +511,7 @@ test('owner data requires a valid session and persists item changes', async (con
     foodItems: [createdFoodItem],
     employees: [],
     payments: [],
+    weeklyMenu: savedWeeklyMenu.entries,
   })
 
   const removeFoodItem = await fetch(
@@ -505,6 +550,7 @@ test('owner data requires a valid session and persists item changes', async (con
     foodItems: [],
     employees: [],
     payments: [],
+    weeklyMenu: savedWeeklyMenu.entries,
   })
 
   // Logout should invalidate the session.

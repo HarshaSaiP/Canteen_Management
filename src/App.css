@@ -526,16 +526,6 @@ a:focus-visible,
   grid-row: 2;
 }
 
-.manage-menu-card {
-  cursor: default;
-}
-
-.manage-menu-card:hover {
-  border-color: #e5e2d6;
-  box-shadow: none;
-  transform: none;
-}
-
 .view-food-option {
   grid-column: 2;
   grid-row: 2;
@@ -557,33 +547,33 @@ a:focus-visible,
 }
 
 .option-card:nth-child(1) {
-  border-color: #dce8d1;
-  background: #f2f7ed;
+  border-color: #d8e5ce;
+  background: #eef4e8;
 }
 
 .option-card:nth-child(2) {
-  border-color: #efddcb;
-  background: #fff4ea;
+  border-color: #d3dfed;
+  background: #eaf0f8;
 }
 
 .option-card:nth-child(3) {
-  border-color: #dedcf0;
-  background: #f1f0fa;
+  border-color: #f0dda2;
+  background: #fff4d6;
 }
 
 .option-card:nth-child(4) {
-  border-color: #f1e4b7;
-  background: #fff7dd;
+  border-color: #f0dda2;
+  background: #fff4d6;
 }
 
 .option-card:nth-child(5) {
-  border-color: #d5e8e7;
-  background: #eaf5f5;
+  border-color: #d8e5ce;
+  background: #eef4e8;
 }
 
 .option-card:nth-child(6) {
-  border-color: #ecd8df;
-  background: #f9edf1;
+  border-color: #d3dfed;
+  background: #eaf0f8;
 }
 
 .option-card:hover {
@@ -616,8 +606,8 @@ a:focus-visible,
 }
 
 .list-icon {
-  background: #f7eae1;
-  color: #b56946;
+  background: #e2ebf5;
+  color: #173f6e;
   font-size: 21px;
 }
 
@@ -854,6 +844,118 @@ a:focus-visible,
   border: 1px solid #e5e2d6;
   border-radius: 12px;
   background: #fffefa;
+}
+
+.menu-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #dfe5d8;
+  border-radius: 12px;
+}
+
+.menu-table-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.menu-table-actions button {
+  min-width: 88px;
+  padding: 9px 16px;
+  border: 1px solid #315c43;
+  border-radius: 8px;
+  background: #315c43;
+  color: #fffefa;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.menu-table-actions .menu-cancel-button {
+  border-color: #d6ddce;
+  background: #fffefa;
+  color: #415b47;
+}
+
+.menu-table-actions button:hover:not(:disabled) {
+  background: #193c2d;
+  color: #fffefa;
+}
+
+.menu-table-actions .menu-cancel-button:hover:not(:disabled) {
+  border-color: #97ae88;
+  background: #f3f6ed;
+  color: #415b47;
+}
+
+.menu-table-actions button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.menu-table {
+  width: 100%;
+  min-width: 760px;
+  border-spacing: 0;
+  text-align: center;
+}
+
+.menu-table th,
+.menu-table td {
+  padding: 16px 10px;
+  border-right: 1px solid #e5e2d6;
+  border-bottom: 1px solid #e5e2d6;
+  font-size: 13px;
+}
+
+.menu-table thead th {
+  background: #315c43;
+  color: #fffefa;
+  font-weight: 700;
+}
+
+.menu-table tbody th {
+  width: 120px;
+  background: #edf3e6;
+  color: #315c43;
+  text-align: left;
+}
+
+.menu-table tbody td {
+  height: 64px;
+  background: #fffefa;
+  color: #a6ab9f;
+}
+
+.menu-table td input {
+  width: 100%;
+  min-width: 72px;
+  padding: 8px;
+  border: 1px solid #d6ddce;
+  border-radius: 6px;
+  background: #fffefa;
+  color: #293a2f;
+  font: inherit;
+  font-size: 12px;
+}
+
+.menu-table td input:focus-visible,
+.menu-table-actions button:focus-visible {
+  outline: 3px solid rgb(83 121 72 / 35%);
+  outline-offset: 2px;
+}
+
+.menu-table tbody tr:nth-child(even) td {
+  background: #fbf8ef;
+}
+
+.menu-table tr > :last-child {
+  border-right: 0;
+}
+
+.menu-table tbody tr:last-child > * {
+  border-bottom: 0;
 }
 
 .workspace-heading {

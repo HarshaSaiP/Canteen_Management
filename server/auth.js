@@ -16,6 +16,8 @@ const failedLoginWindow = 15 * 60 * 1000
 const maxFailedLogins = 5
 const maxBodySize = 4096
 const cookieName = 'owner_session'
+const weekDays = new Set(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+const menuMeals = new Set(['Tiffin', 'Lunch', 'Dinner'])
 
 function sendJson(response, status, value, headers = {}) {
   response.writeHead(status, {
@@ -401,7 +403,8 @@ export function createAuthHandler({
         url.pathname.startsWith('/api/owner-data') ||
         url.pathname.startsWith('/api/items') ||
         url.pathname.startsWith('/api/food-items') ||
-        url.pathname.startsWith('/api/employees')
+        url.pathname.startsWith('/api/employees') ||
+        url.pathname.startsWith('/api/menu')
       ) {
         const token = verifyCookie(request, secret)
 
@@ -434,6 +437,50 @@ export function createAuthHandler({
             ...await database.getOwnerData(),
             today: getTodayDateInIndia(),
           })
+          return
+        }
+
+        if (
+          url.pathname === '/api/menu' &&
+          request.method === 'PUT'
+        ) {
+          const payload = await readJson(request)
+          const submittedEntries = payload?.entries
+
+          if (!Array.isArray(submittedEntries) || submittedEntries.length !== 21) {
+            sendJson(response, 400, {
+              error: 'Provide one menu entry for each meal and weekday.',
+            })
+            return
+          }
+
+          const entries = []
+          const entryKeys = new Set()
+          for (const entry of submittedEntries) {
+            const meal = typeof entry?.meal === 'string' ? entry.meal : ''
+            const day = typeof entry?.day === 'string' ? entry.day : ''
+            const item = typeof entry?.item === 'string' ? entry.item.trim() : null
+            const key = `${meal}:${day}`
+
+            if (
+              !menuMeals.has(meal) ||
+              !weekDays.has(day) ||
+              item === null ||
+              item.length > 100 ||
+              entryKeys.has(key)
+            ) {
+              sendJson(response, 400, {
+                error: 'Menu entries must have a valid meal, weekday, and item up to 100 characters.',
+              })
+              return
+            }
+
+            entryKeys.add(key)
+            entries.push({ meal, day, item })
+          }
+
+          const savedEntries = await database.saveWeeklyMenu(entries)
+          sendJson(response, 200, { entries: savedEntries })
           return
         }
 

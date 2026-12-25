@@ -100,7 +100,7 @@ export function createOwnerDatabase(env = process.env) {
     async getOwnerData() {
       const supabase = getClient()
 
-      const [items, foodItems, employees, payments] = await Promise.all([
+      const [items, foodItems, employees, payments, weeklyMenu] = await Promise.all([
         getResult(
           supabase.from('items')
             .select('id,name,remarks,weight_kg,quantity_unit,total_rate,date_added,created_at')
@@ -127,6 +127,11 @@ export function createOwnerDatabase(env = process.env) {
             .order('paid_on', { ascending: false })
             .order('created_at', { ascending: false })
         ),
+
+        getResult(
+          supabase.from('weekly_menu')
+            .select('weekday,meal,item')
+        ),
       ])
 
       return {
@@ -134,7 +139,31 @@ export function createOwnerDatabase(env = process.env) {
         foodItems: foodItems.map(mapFoodItem),
         employees: employees.map(mapEmployee),
         payments: payments.map(mapPayment),
+        weeklyMenu: weeklyMenu.map(({ weekday, meal, item }) => ({
+          day: weekday,
+          meal,
+          item,
+        })),
       }
+    },
+
+    async saveWeeklyMenu(entries) {
+      const supabase = getClient()
+      const savedEntries = await getResult(
+        supabase.from('weekly_menu')
+          .upsert(entries.map(({ day, meal, item }) => ({
+            weekday: day,
+            meal,
+            item,
+          })), { onConflict: 'weekday,meal' })
+          .select('weekday,meal,item')
+      )
+
+      return savedEntries.map(({ weekday, meal, item }) => ({
+        day: weekday,
+        meal,
+        item,
+      }))
     },
 
     // Add an item

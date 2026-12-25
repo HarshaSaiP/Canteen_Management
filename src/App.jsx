@@ -156,6 +156,20 @@ function formatCompactCurrency(amount) {
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const MENU_MEALS = ['Tiffin', 'Lunch', 'Dinner']
+
+function createWeeklyMenuState(entries) {
+  const menu = Object.fromEntries(
+    MENU_MEALS.flatMap((meal) => WEEK_DAYS.map((day) => [`${meal}:${day}`, ''])),
+  )
+
+  entries.forEach(({ day, meal, item }) => {
+    menu[`${meal}:${day}`] = item
+  })
+
+  return menu
+}
 
 function ExpenditureCharts({ items, todayDate }) {
   const [itemLimit, setItemLimit] = useState('10')
@@ -739,6 +753,8 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
   const [activeOption, setActiveOption] = useState('')
   const [items, setItems] = useState([])
   const [foodItems, setFoodItems] = useState([])
+  const [weeklyMenu, setWeeklyMenu] = useState(() => createWeeklyMenuState([]))
+  const [menuDraft, setMenuDraft] = useState(null)
   const [employees, setEmployees] = useState([])
   const [payments, setPayments] = useState([])
   const [todayDate, setTodayDate] = useState(initialTodayDate)
@@ -767,8 +783,10 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
   const [isRemovingItem, setIsRemovingItem] = useState(false)
   const [pendingFoodItemRemoval, setPendingFoodItemRemoval] = useState(null)
   const [isRemovingFoodItem, setIsRemovingFoodItem] = useState(false)
+  const [isSavingMenu, setIsSavingMenu] = useState(false)
   const [pendingEmployeeRemoval, setPendingEmployeeRemoval] = useState(null)
   const [isRemovingEmployee, setIsRemovingEmployee] = useState(false)
+  const [isEditingMenu, setIsEditingMenu] = useState(false)
   const [error, setError] = useState(initialDateError)
   const [isLoading, setIsLoading] = useState(true)
   const addItemFormRef = useRef(null)
@@ -994,6 +1012,7 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
           onTodaySync(data.today)
           setItems(data.items)
           setFoodItems(data.foodItems)
+          setWeeklyMenu(createWeeklyMenuState(data.weeklyMenu))
           setEmployees(data.employees)
           setPayments(data.payments)
           setError('')
@@ -1009,6 +1028,49 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
       active = false
     }
   }, [handleRequestError, onTodaySync])
+
+  function startMenuEditing() {
+    setMenuDraft({ ...weeklyMenu })
+    setIsEditingMenu(true)
+    setError('')
+  }
+
+  function cancelMenuEditing() {
+    setMenuDraft(null)
+    setIsEditingMenu(false)
+    setError('')
+  }
+
+  async function saveWeeklyMenu() {
+    setError('')
+    setIsSavingMenu(true)
+
+    try {
+      const entries = MENU_MEALS.flatMap((meal) => WEEK_DAYS.map((day) => ({
+        meal,
+        day,
+        item: menuDraft[`${meal}:${day}`].trim(),
+      })))
+      const savedMenu = await requestJson('/api/menu', {
+        method: 'PUT',
+        body: JSON.stringify({ entries }),
+      })
+      setWeeklyMenu(createWeeklyMenuState(savedMenu.entries))
+      setMenuDraft(null)
+      setIsEditingMenu(false)
+    } catch (requestError) {
+      handleRequestError(requestError)
+    } finally {
+      setIsSavingMenu(false)
+    }
+  }
+
+  function updateMenuCell(meal, day, value) {
+    setMenuDraft((currentMenu) => ({
+      ...currentMenu,
+      [`${meal}:${day}`]: value,
+    }))
+  }
 
   function reviewItemAddition(event) {
     event.preventDefault()
@@ -1286,11 +1348,16 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
             <span className="option-title">Add food item</span>
             <span className="option-description">Add food items and their prices.</span>
           </button>
-          <div className="option-card manage-menu-option manage-menu-card" aria-label="Manage menu">
+          <button
+            aria-pressed={activeOption === 'menu'}
+            className={`option-card manage-menu-option ${activeOption === 'menu' ? 'is-selected' : ''}`}
+            onClick={() => { setActiveOption('menu'); setError('') }}
+            type="button"
+          >
             <span className="option-icon food-icon" aria-hidden="true">▦</span>
             <span className="option-title">Manage menu</span>
             <span className="option-description">Organize your menu.</span>
-          </div>
+          </button>
           <button
             aria-pressed={activeOption === 'food-items'}
             className={`option-card view-food-option ${activeOption === 'food-items' ? 'is-selected' : ''}`}
@@ -1648,6 +1715,76 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
                     <li className="empty-state">No food items match your search and filters.</li>
                   )}
                 </ul>
+              </div>
+            )}
+
+            {activeOption === 'menu' && (
+              <div className="workspace-panel menu-workspace-panel">
+                <div className="workspace-heading">
+                  <p className="eyebrow">WEEKLY MENU</p>
+                  <h2>Manage menu</h2>
+                  <p>Weekly menu overview by meal and day.</p>
+                </div>
+                <div className="menu-table-actions">
+                  {isEditingMenu ? (
+                    <>
+                      <button
+                        className="menu-cancel-button"
+                        disabled={isSavingMenu}
+                        onClick={cancelMenuEditing}
+                        type="button"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="menu-save-button"
+                        disabled={isSavingMenu}
+                        onClick={saveWeeklyMenu}
+                        type="button"
+                      >
+                        {isSavingMenu ? 'Saving…' : 'Save'}
+                      </button>
+                    </>
+                  ) : (
+                    <button className="menu-edit-button" onClick={startMenuEditing} type="button">
+                      Edit
+                    </button>
+                  )}
+                </div>
+                <div className="menu-table-wrapper">
+                  <table className="menu-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Meal</th>
+                        {WEEK_DAYS.map((day) => (
+                          <th key={day} scope="col">{day}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {MENU_MEALS.map((meal) => (
+                        <tr key={meal}>
+                          <th scope="row">{meal}</th>
+                          {WEEK_DAYS.map((day) => (
+                            <td key={day}>
+                              {isEditingMenu ? (
+                                <input
+                                  aria-label={`${meal} on ${day}`}
+                                  maxLength={100}
+                                  onChange={(event) => updateMenuCell(meal, day, event.target.value)}
+                                  placeholder="Add menu item"
+                                  value={menuDraft[`${meal}:${day}`]}
+                                />
+                              ) : (
+                                weeklyMenu[`${meal}:${day}`] || '—'
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
