@@ -749,7 +749,14 @@ function LoginPage({ onLogin }) {
   )
 }
 
-function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateError }) {
+function OwnerDashboard({
+  isDarkMode,
+  onSignOut,
+  onThemeToggle,
+  onTodaySync,
+  initialTodayDate,
+  initialDateError,
+}) {
   const [activeOption, setActiveOption] = useState('')
   const [items, setItems] = useState([])
   const [foodItems, setFoodItems] = useState([])
@@ -1289,12 +1296,31 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
   }
 
   return (
-    <main className="dashboard-shell">
+    <main className="dashboard-shell" data-theme={isDarkMode ? 'dark' : 'light'}>
       <header className="dashboard-header">
         <a className="dashboard-brand" href="/" aria-label="Sri Harsha Ruchiram home">
           <BrandMark />
         </a>
         <div className="dashboard-header-actions">
+          <button
+            aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={isDarkMode}
+            className="theme-toggle-button"
+            onClick={onThemeToggle}
+            title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            type="button"
+          >
+            {isDarkMode ? (
+              <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+                <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.6 8.6 0 1 0 20.2 15.4Z" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+              </svg>
+            )}
+          </button>
           <button
             className="home-button"
             onClick={() => { setActiveOption(''); setError('') }}
@@ -2292,6 +2318,7 @@ function OwnerDashboard({ onSignOut, onTodaySync, initialTodayDate, initialDateE
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [isDarkMode, setIsDarkMode] = useState(false)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
   const [todayDate, setTodayDate] = useState('')
   const [dateSyncError, setDateSyncError] = useState('')
@@ -2349,14 +2376,16 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={isAuthenticated && isDarkMode ? 'dark' : 'light'}>
       {isCheckingSession ? (
         <main className="session-loading" role="status">Checking your secure session…</main>
       ) : isAuthenticated ? (
         <OwnerDashboard
+          isDarkMode={isDarkMode}
           initialDateError={dateSyncError}
           initialTodayDate={todayDate}
           onSignOut={signOut}
+          onThemeToggle={() => setIsDarkMode((currentMode) => !currentMode)}
           onTodaySync={syncTodayDate}
         />
       ) : (

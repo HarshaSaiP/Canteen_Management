@@ -478,8 +478,27 @@ a:focus-visible,
   padding: 9px 15px;
 }
 
+.theme-toggle-button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  place-items: center;
+  border: 1px solid #d6ddce;
+  border-radius: 7px;
+  background: #fffefa;
+  color: #415b47;
+  cursor: pointer;
+}
+
+.theme-toggle-button svg {
+  width: 20px;
+  height: 20px;
+}
+
 .home-button:hover,
 .signout-button:hover,
+.theme-toggle-button:hover,
 .remove-button:hover {
   border-color: #97ae88;
   background: #f3f6ed;
@@ -2440,4 +2459,195 @@ a:focus-visible,
     gap: 9px;
     padding: 10px;
   }
+}
+
+.dashboard-shell[data-theme='dark'] {
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse at 8% 18%, rgb(255 195 47 / 7%), transparent 30%),
+    radial-gradient(ellipse at 92% 4%, rgb(216 131 88 / 7%), transparent 26%),
+    #1f1d1b;
+}
+
+.app-shell[data-theme='dark'] {
+  background: #1f1d1b;
+}
+
+.app-shell[data-theme='dark'] .site-footer {
+  color: #b8afa1;
+}
+
+.dashboard-shell[data-theme='dark'] .dashboard-header {
+  border-bottom-color: #71663f;
+  background: linear-gradient(105deg, #302d28 0%, #272522 52%, #393126 100%);
+}
+
+.dashboard-shell[data-theme='dark'] .dashboard-brand {
+  color: #dce8d8;
+}
+
+.dashboard-shell[data-theme='dark'] .home-button,
+.dashboard-shell[data-theme='dark'] .signout-button,
+.dashboard-shell[data-theme='dark'] .theme-toggle-button {
+  border-color: #554b3c;
+  background: #332f29;
+  color: #f0e9dd;
+}
+
+.dashboard-shell[data-theme='dark'] .home-button:hover,
+.dashboard-shell[data-theme='dark'] .signout-button:hover,
+.dashboard-shell[data-theme='dark'] .theme-toggle-button:hover {
+  border-color: #a18b5c;
+  background: #423a2f;
+}
+
+.dashboard-shell[data-theme='dark'] .workspace-heading h2,
+.dashboard-shell[data-theme='dark'] .expenditure-chart-heading h2,
+.dashboard-shell[data-theme='dark'] .option-card,
+.dashboard-shell[data-theme='dark'] .item-group-toggle,
+.dashboard-shell[data-theme='dark'] .employee-record-toggle,
+.dashboard-shell[data-theme='dark'] .record-details strong,
+.dashboard-shell[data-theme='dark'] .item-group .item-group-total strong,
+.dashboard-shell[data-theme='dark'] .item-total-amount,
+.dashboard-shell[data-theme='dark'] .expenditure-item-name,
+.dashboard-shell[data-theme='dark'] .expenditure-item-amount {
+  color: #e4e9e1;
+}
+
+.dashboard-shell[data-theme='dark'] .workspace-heading > p:last-child,
+.dashboard-shell[data-theme='dark'] .option-description,
+.dashboard-shell[data-theme='dark'] .expenditure-chart-heading p,
+.dashboard-shell[data-theme='dark'] .item-group .item-group-total small,
+.dashboard-shell[data-theme='dark'] .addition-detail small,
+.dashboard-shell[data-theme='dark'] .record-details small,
+.dashboard-shell[data-theme='dark'] .item-group-chevron,
+.dashboard-shell[data-theme='dark'] .employee-record-chevron,
+.dashboard-shell[data-theme='dark'] .item-filter-control,
+.dashboard-shell[data-theme='dark'] .chart-limit-control,
+.dashboard-shell[data-theme='dark'] .employee-no-payments,
+.dashboard-shell[data-theme='dark'] .food-item-details small,
+.dashboard-shell[data-theme='dark'] .dashboard-loading,
+.dashboard-shell[data-theme='dark'] .chart-empty-state {
+  color: #b8afa1;
+}
+
+.dashboard-shell[data-theme='dark'] .workspace-panel,
+.dashboard-shell[data-theme='dark'] .expenditure-chart,
+.dashboard-shell[data-theme='dark'] .option-card,
+.dashboard-shell[data-theme='dark'] .record-list,
+.dashboard-shell[data-theme='dark'] .menu-table-wrapper,
+.dashboard-shell[data-theme='dark'] .item-group-total,
+.dashboard-shell[data-theme='dark'] .record-list li,
+.dashboard-shell[data-theme='dark'] .employee-record-header,
+.dashboard-shell[data-theme='dark'] .employee-payment-entry {
+  border-color: #403b33;
+  background: #2b2824;
+}
+
+.dashboard-shell[data-theme='dark'] .option-card:nth-child(n) {
+  border-color: #494237;
+  background: #302c25;
+}
+
+.dashboard-shell[data-theme='dark'] .option-card:hover {
+  border-color: #a18b5c;
+  background: #3a342a;
+}
+
+.dashboard-shell[data-theme='dark'] .option-card.is-selected {
+  border-color: var(--logo-gold-deep);
+}
+
+.dashboard-shell[data-theme='dark'] .item-group-toggle {
+  background: #2b2824;
+}
+
+.dashboard-shell[data-theme='dark'] .item-group-toggle:hover,
+.dashboard-shell[data-theme='dark'] .item-additions,
+.dashboard-shell[data-theme='dark'] .employee-payment-history {
+  background: #26231f;
+}
+
+.dashboard-shell[data-theme='dark'] .item-additions li,
+.dashboard-shell[data-theme='dark'] .payment-section,
+.dashboard-shell[data-theme='dark'] .employee-total-paid {
+  border-color: #403b33;
+}
+
+.dashboard-shell[data-theme='dark'] .employee-total-paid {
+  background: #393326;
+  color: #e5d7b4;
+}
+
+.dashboard-shell[data-theme='dark'] .employee-total-paid strong {
+  color: #f0d477;
+}
+
+.dashboard-shell[data-theme='dark'] .item-group-price {
+  border-color: #71663f;
+  background: #383321;
+}
+
+.dashboard-shell[data-theme='dark'] .item-group .item-group-price strong {
+  color: #f0d477;
+}
+
+.dashboard-shell[data-theme='dark'] .item-group-quantity,
+.dashboard-shell[data-theme='dark'] .option-icon {
+  background: #393326;
+}
+
+.dashboard-shell[data-theme='dark'] .item-group .item-group-quantity strong,
+.dashboard-shell[data-theme='dark'] .option-icon {
+  color: #e5d7b4;
+}
+
+.dashboard-shell[data-theme='dark'] input:not([type='checkbox']):not([type='radio']),
+.dashboard-shell[data-theme='dark'] select,
+.dashboard-shell[data-theme='dark'] textarea {
+  border-color: #51493c;
+  background-color: #24211e;
+  color: #e4e9e1;
+}
+
+.dashboard-shell[data-theme='dark'] input::placeholder,
+.dashboard-shell[data-theme='dark'] textarea::placeholder {
+  color: #948a7b;
+}
+
+.dashboard-shell[data-theme='dark'] .menu-table,
+.dashboard-shell[data-theme='dark'] .menu-table td,
+.dashboard-shell[data-theme='dark'] .menu-table th {
+  border-color: #403b33;
+  color: #e4e9e1;
+}
+
+.dashboard-shell[data-theme='dark'] .menu-table th {
+  background: #393326;
+}
+
+.dashboard-shell[data-theme='dark'] .menu-table tbody td,
+.dashboard-shell[data-theme='dark'] .menu-table tbody tr:nth-child(n) td,
+.dashboard-shell[data-theme='dark'] .menu-table tbody th {
+  background: #2b2824;
+}
+
+.dashboard-shell[data-theme='dark'] .food-item-list li {
+  background: #2b2824;
+}
+
+.dashboard-shell[data-theme='dark'] .food-item-list li span {
+  color: #e5d7b4;
+}
+
+.dashboard-shell[data-theme='dark'] .chart-grid-line {
+  stroke: #403b33;
+}
+
+.dashboard-shell[data-theme='dark'] .chart-axis-label {
+  fill: #b8afa1;
+}
+
+.dashboard-shell[data-theme='dark'] .monthly-trend-point {
+  fill: #2b2824;
 }
